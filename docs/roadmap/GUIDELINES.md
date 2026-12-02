@@ -7,7 +7,7 @@
 
 路徑與出貨檔以 **本倉庫** 為準（沒有 `store_version` boot gate、沒有 `docs/api-docs/`）。
 
-**架構警世（根目錄強制）：** 見 [`AGENTS.md`](../../AGENTS.md)「調度寫死在 program，把判斷還給 skill」——roadmap／Track 不得把語意判斷（文體、開 node、出釐清題）寫成 server 規則引擎；program 只准控制面與機械 I／O。控制面管線須有 WHY：見 [`docs/architecture/orchestration.md`](../architecture/orchestration.md)。
+**架構警世（根目錄強制）：** 見 [`AGENTS.md`](../../AGENTS.md) 的 Architecture rules。Roadmap 與 Track 不得把語意判斷（文體、開 node、出釐清題）寫成 server 規則引擎。Program 只准控制面與機械 I／O。控制面管線須有 WHY，見 [`docs/architecture/orchestration.md`](../architecture/orchestration.md)。
 
 ---
 
@@ -34,7 +34,8 @@ Roadmap 是 **跨 agent 交接文件**，不是當下對話的備忘草稿。
 | 排程 | `docs/roadmap/X.Y.Z/INDEX.md` | 有版本號與產品句 |
 | Briefing | 已定案、非目標、驗收；需要時加 `docs/`、`reasoning.md` | **待拍板清空或標成非目標** |
 | 開工 | — | **讀完本版 roadmap 即可開工** |
-| 出貨 | 勾驗收；`version.md`／`changelog.md`／契約同步；**清 backlog** | 狀態 → `shipped` |
+| 實作 | 程式與測試 | 開始改程式時，狀態改 `in progress` |
+| 出貨 | 勾驗收；`version.md`／`changelog.md`／契約同步；**清 backlog** | 使用者明確說 ship 之後，狀態改 `shipped` |
 
 狀態：`planned` → `in progress` → `shipped`。
 
@@ -71,7 +72,14 @@ Roadmap 是 **跨 agent 交接文件**，不是當下對話的備忘草稿。
 
 ## 實作完成時
 
-- 勾驗收；狀態改 `shipped`
+- 勾驗收
+- 狀態維持 `in progress`
+
+## 出貨
+
+使用者明確說 ship 之後才做這些事。
+
+- 狀態改 `shipped`
 - 更新根目錄 `version.md`、`changelog.md`
 - 清 backlog
 - 若改契約：同步 `docs/data-spec.md`、`docs/api.md`、`AGENTS.md`、相關 skills

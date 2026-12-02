@@ -13,7 +13,7 @@
 |-----------------|----------------------|
 | HTTP → job／202、單 worker、鎖 | 要可重試、可觀測、避免雙開 Pi 互踩 vault |
 | distill **之後**是否跑 clarify-generate | 有 work 才生題；交給模型「記得跑第二階段」會漏（實測：單 session 兩 phase prompt 常在 distill 後停）。題數由 skill 決定，0–5，5 是上限 |
-| **兩次** `createAgentSession` | 對齊 Engram `runClarifyGenerate` 獨立流程；乾淨 context，避免 distill 寫完就停 |
+| **兩次** `createAgentSession` | 乾淨 context，避免 distill 寫完就停 |
 | 空庫早退 → **跳過** generate | 機械：開始前 pool 列數加 clarify pending 為 0，且沒有 `anchor_end` 早於今天的未來視條目，則不跑 Session A。只有過期未來視時仍跑 Session A，但不跑 Session B |
 | 新建 asking ＞ 5，或 0 題且回覆為空白 → job **failed** | 上限與「跳過要留一句」是機械計數；0 題且有一句原因是成功，不是失敗 |
 | 讀／搬／校驗 path、MIME、對稱 attachments | 確定性 I／O，不需要語意 |
@@ -45,9 +45,8 @@ POST /distill
   → 中途 progress：console.log + saveJob（UI／GET /jobs/:id 可見 distill…／clarify-generate…）
 ```
 
-實作錨點：`server/pi.ts`（`runDistillOrchestrated`／兩次 session）、`server/index.ts`（mutex、progress）。  
-契約：兩次獨立 session 仍來自 0.3.0；題數與跳過句以 [`docs/roadmap/0.9.0/INDEX.md`](../roadmap/0.9.0/INDEX.md) 為準。0.3.0 已定案 #5 的下限與 retry 不再適用。  
-對照 Engram：`engram/server/src/dream/clarify/generate.ts`（`runClarifyGenerate`）。本程式只留上限 5，不再要求至少 3 題。
+實作錨點：`server/worker/pi.ts`（`runDistillOrchestrated`，兩次 session）、`server/index.ts`（mutex、progress）。  
+契約：兩次獨立 session 仍來自 0.3.0。題數與跳過句以 [`docs/roadmap/0.9.0/INDEX.md`](../roadmap/0.9.0/INDEX.md) 為準。0.3.0 已定案 #5 的下限與 retry 不再適用。上限是 5。
 
 ## 禁區
 

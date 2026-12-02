@@ -250,7 +250,7 @@ Ingest／`POST /events`／server **不**生成問題。Ask **不**讀本目錄�
 讀取：`GET /attachments/file?path=` 僅允許上款 path 形。  
 Chain／事件／node 正文引用附圖時，**持久化**只用精確 `![[_attachments/uploads/{日}/{檔}]]`（相對 `memories/`；不要含 `|alias`），以便 Obsidian 與 Engram 同形。各層只重複同一路徑，不複製檔案。Server **不**組 Engram 式 appendix；關係只存在事件 `attachments[]`。
 
-**禁止**把 `![](/api/attachments/file?path=…)` 或 `![](/attachments/file?path=…)` 寫進 vault（那是 Engram UI 讀時轉換）。Distill／ingest 只寫 wikilink；自 Engram 匯入時腳本會機械轉回 wikilink（`server/vault-embeds.ts`）。Web UI 讀正文時可暫時相容 legacy URL，但出檔應正規化。
+**禁止**把 `![](/api/attachments/file?path=…)` 或 `![](/attachments/file?path=…)` 寫進 vault（那是 Engram UI 讀時轉換）。Distill／ingest 只寫 wikilink；自 Engram 匯入時腳本會機械轉回 wikilink（`server/markdown/embeds.ts`）。Web UI 讀正文時可暫時相容 legacy URL，但出檔應正規化。
 
 ## 搜尋範圍（機械 `GET /search`）
 

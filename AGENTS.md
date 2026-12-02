@@ -4,13 +4,15 @@ This repo is **Engram**, a personal memory prototype. **Skills write the vault.*
 
 The repo stands alone. Do not depend on another product repo. There is **no** dream staging, approve/discard, activities/short-term split, or in-process cron.
 
-Current shipped version: [`version.md`](version.md) (**0.11.0**). Unscheduled ideas: [`docs/roadmap/backlog/INDEX.md`](docs/roadmap/backlog/INDEX.md). Deliver one version with [`.agents/skills/roadmap-version/SKILL.md`](.agents/skills/roadmap-version/SKILL.md).
+Current shipped version: [`version.md`](version.md). Unscheduled ideas: [`docs/roadmap/backlog/INDEX.md`](docs/roadmap/backlog/INDEX.md). Deliver one version with [`.agents/skills/roadmap-version/SKILL.md`](.agents/skills/roadmap-version/SKILL.md).
 
 ## Language
 
 **Replies to the user are Traditional Chinese written prose.** Proper names, paths, APIs, and file names stay in English.
 
-**Documents default to English** unless the user says otherwise, or a spec already requires another language. That includes `INDEX.md`, `reasoning.md`, `how.md`, `HANDOFF.md`, review reports, and other roadmap prose. Identifiers, paths, commands, JSON keys, and enums are English.
+**Documents default to English** unless the user says otherwise, or a spec already requires another language. That includes `INDEX.md`, `reasoning.md`, `how.md`, `HANDOFF.md`, and other roadmap prose. Identifiers, paths, commands, JSON keys, and enums are English.
+
+Write `docs/design-review.md` and `docs/implementation-review.md` in Traditional Chinese.
 
 Roadmap prose already written (through the open version) stays as it was written. Do not rewrite it only to change language.
 
@@ -117,7 +119,9 @@ UI hashes: `#/events` `#/seek` `#/clarify` `#/memory`.
 
 `version.md` is the latest **shipped** version. A version's status (`planned`, `in progress`, `shipped`) lives on that version's INDEX.
 
-A version proceeds by writing the INDEX, then changing code. While that happens the INDEX is `in progress`. Only after the user explicitly says ship: set that INDEX to `shipped`, set `version.md`, and add the changelog section. Do not mark shipped, and do not delete the backlog file, unless the user says ship.
+Write the INDEX as `planned`. Set it to `in progress` when implementation starts. On a `roadmap-version` run, this session does that work after the design gate and `HANDOFF.md`.
+
+Only after the user says ship, set that INDEX to `shipped`, set `version.md`, add the changelog section, and delete the backlog file.
 
 If the previous version is not `shipped`, do not open a new version. This is a soft rule: remind the user, do not hard-block. If they still want it opened, open it.
 
