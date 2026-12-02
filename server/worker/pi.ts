@@ -203,30 +203,45 @@ async function openPiSession(opts: {
 
   const modelRuntime = await ModelRuntime.create();
   const { pi_model } = await readWorkspace();
-  const cliModel = resolveCliModel({
-    cliModel: pi_model,
-    modelRuntime,
-  });
-  if (cliModel.error) throw new Error(`pi_model ${pi_model}: ${cliModel.error}`);
-  if (!cliModel.model) throw new Error(`pi_model ${pi_model}: unresolved`);
-  opts.onLog(`${opts.label} model ${cliModel.model.provider}/${cliModel.model.id}`);
-  if (cliModel.warning) opts.onLog(`${opts.label} model warning: ${cliModel.warning}`);
+  const explicit = pi_model
+    ? resolveCliModel({
+        cliModel: pi_model,
+        modelRuntime,
+      })
+    : null;
+  if (explicit?.error) throw new Error(`pi_model ${pi_model}: ${explicit.error}`);
+  if (pi_model && !explicit?.model) throw new Error(`pi_model ${pi_model}: unresolved`);
+  if (explicit?.model) {
+    opts.onLog(`${opts.label} model ${explicit.model.provider}/${explicit.model.id}`);
+    if (explicit.warning) opts.onLog(`${opts.label} model warning: ${explicit.warning}`);
+  } else {
+    opts.onLog(`${opts.label} model pi default`);
+  }
 
-  const settingsManager = SettingsManager.inMemory({
-    retry: { enabled: true, maxRetries: 2 },
-  });
+  const settingsManager = explicit
+    ? SettingsManager.inMemory({
+        retry: { enabled: true, maxRetries: 2 },
+      })
+    : SettingsManager.create(repoRoot, agentDir);
+  if (!explicit) {
+    settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 2 } });
+  }
 
   const { session, modelFallbackMessage } = await createAgentSession({
     cwd: repoRoot,
     agentDir,
     tools: [...opts.tools],
-    model: cliModel.model,
-    thinkingLevel: cliModel.thinkingLevel ?? "low",
+    ...(explicit?.model
+      ? { model: explicit.model, thinkingLevel: explicit.thinkingLevel ?? "low" }
+      : {}),
     modelRuntime,
     resourceLoader: loader,
     sessionManager: SessionManager.inMemory(),
     settingsManager,
   });
+  if (!explicit && session.model) {
+    opts.onLog(`${opts.label} model ${session.model.provider}/${session.model.id}`);
+  }
   if (modelFallbackMessage) opts.onLog(`${opts.label} model fallback: ${modelFallbackMessage}`);
 
   session.subscribe((event) => {

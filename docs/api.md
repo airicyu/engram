@@ -18,7 +18,7 @@
 
 | 方法 | 說明 |
 |------|------|
-| `GET /status` | `store_dir`、`timezone`、`pi_model`、`queue` |
+| `GET /status` | `store_dir`、`timezone`、`pi_model`（未指定為 `null`，session 用 Pi 全域預設）、`queue` |
 | `GET /pool` | `{ pending, archived }` 各為事件陣列（新→舊） |
 | `GET /chain?level=day\|week\|month\|year` | `{ level, ids, items: [{ id, preview?, start?, end? }] }`（新→舊；`preview` 機械截取正文；週項含 `start`／`end`） |
 | `GET /chain/{level}/{id}` | `{ id, present, markdown, path? }`。`level=week` 時 `id` 須為 `YYYY-Www-MMDD`（`MMDD`＝該 ISO 週週一）；非法 → **400** `invalid_week_id`。週詳情另回 `start`／`end`（`YYYY-MM-DD`，週一～週日），即使 `present: false` |

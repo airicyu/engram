@@ -4,7 +4,7 @@ This repo is **Engram**, a personal memory prototype. **Skills write the vault.*
 
 The repo stands alone. Do not depend on another product repo. There is **no** dream staging, approve/discard, activities/short-term split, or in-process cron.
 
-Current shipped version: [`version.md`](version.md) (**0.7.0**). Unscheduled ideas: [`docs/roadmap/backlog/INDEX.md`](docs/roadmap/backlog/INDEX.md). Deliver one version with [`.agents/skills/roadmap-version/SKILL.md`](.agents/skills/roadmap-version/SKILL.md).
+Current shipped version: [`version.md`](version.md) (**0.11.0**). Unscheduled ideas: [`docs/roadmap/backlog/INDEX.md`](docs/roadmap/backlog/INDEX.md). Deliver one version with [`.agents/skills/roadmap-version/SKILL.md`](.agents/skills/roadmap-version/SKILL.md).
 
 ## Language
 
@@ -99,7 +99,7 @@ Chain: first line is a `##` subject title; life-line prose in full sentences. We
 - Mechanical writes: `POST /events`, `POST /attachments`, clarify submit / delete / aside.
 - 202 dispatch: `POST /distill` and `POST /ask`.
 
-No in-process cron. A system crontab may `POST /distill`. Pi model for the server SDK: `ENGRAM_PI_MODEL` / `PI_MODEL`, then `workspace.yaml` `pi_model`, then `openrouter/~deepseek/deepseek-flash-latest`. That does not change the interactive `pi` CLI.
+No in-process cron. A system crontab may `POST /distill`. Pi model for the server SDK: `ENGRAM_PI_MODEL` / `PI_MODEL`, then `workspace.yaml` `pi_model`. If neither is set, the session uses the Pi agent default (`~/.pi/agent/settings.json`). An explicit value does not change the interactive `pi` CLI.
 
 UI hashes: `#/events` `#/seek` `#/clarify` `#/memory`.
 

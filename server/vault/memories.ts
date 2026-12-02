@@ -3,7 +3,6 @@ import { dirname, join, relative } from "node:path";
 import {
   chainDir,
   chainFile,
-  defaultPiModel,
   memoriesDir,
   nodeFile,
   nodesDir,
@@ -32,28 +31,38 @@ export type EventRow = {
 export type Workspace = {
   timezone: string;
   memory_language: string;
-  pi_model: string;
+  /** Set only by `ENGRAM_PI_MODEL`, `PI_MODEL`, or `workspace.yaml` `pi_model`. Null uses Pi's own default. */
+  pi_model: string | null;
 };
 
-export async function readWorkspace(): Promise<Workspace> {
-  const fromEnv = readSetting("ENGRAM_PI_MODEL") || process.env.PI_MODEL?.trim();
+/** Empty env and a missing file line yield null. Env wins over the file. */
+export function choosePiModel(fromEnv: string, fileText: string | null): string | null {
+  const fromFile = fileText?.match(/^pi_model:\s*(.+)$/m)?.[1]?.trim() ?? "";
+  return fromEnv.trim() || fromFile || null;
+}
+
+export async function readWorkspaceFrom(dir: string): Promise<Workspace> {
+  const fromEnv = readSetting("ENGRAM_PI_MODEL") || process.env.PI_MODEL?.trim() || "";
   try {
-    const text = await readFile(workspacePath(), "utf8");
+    const text = await readFile(join(dir, "workspace.yaml"), "utf8");
     const tz = text.match(/^timezone:\s*(.+)$/m)?.[1]?.trim() ?? "Asia/Hong_Kong";
     const lang = text.match(/^memory_language:\s*(.+)$/m)?.[1]?.trim() ?? "zh-Hant";
-    const fromFile = text.match(/^pi_model:\s*(.+)$/m)?.[1]?.trim();
     return {
       timezone: tz,
       memory_language: lang,
-      pi_model: fromEnv || fromFile || defaultPiModel,
+      pi_model: choosePiModel(fromEnv, text),
     };
   } catch {
     return {
       timezone: readSetting("ENGRAM_TZ") ?? "Asia/Hong_Kong",
       memory_language: "zh-Hant",
-      pi_model: fromEnv || defaultPiModel,
+      pi_model: choosePiModel(fromEnv, null),
     };
   }
+}
+
+export function readWorkspace(): Promise<Workspace> {
+  return readWorkspaceFrom(dirname(workspacePath()));
 }
 
 export async function readJsonl(path: string): Promise<EventRow[]> {

@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   attachmentsDir,
   chainFile,
-  defaultPiModel,
   defaultPort,
   defaultStoreDirRel,
   memoriesDir,
@@ -10,7 +12,7 @@ import {
   port,
   storeDir,
 } from "../config/paths.ts";
-import { readPool, readWorkspace, stampInTimezone } from "./memories.ts";
+import { choosePiModel, readPool, stampInTimezone } from "./memories.ts";
 
 test("store dir default is demo-engram-data", () => {
   expect(defaultStoreDirRel).toBe("./demo-engram-data");
@@ -62,11 +64,17 @@ test("stampInTimezone Hong Kong", () => {
   expect(ts.includes("+08:00")).toBe(true);
 });
 
-test("pi_model default or workspace", async () => {
-  const ws = await readWorkspace();
-  expect(ws.pi_model.length).toBeGreaterThan(0);
-  if (!process.env.ENGRAM_PI_MODEL && !process.env.ENGRAM_LITE_PI_MODEL && !process.env.PI_MODEL) {
-    expect(ws.pi_model).toBe("openrouter/~deepseek/deepseek-flash-latest");
+test("pi_model is explicit or left to pi", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "engram-pi-model-"));
+  try {
+    const file = join(dir, "workspace.yaml");
+    await writeFile(file, "timezone: Asia/Hong_Kong\nmemory_language: zh-Hant\n");
+    expect(choosePiModel("", await readFile(file, "utf8"))).toBeNull();
+    await writeFile(file, "timezone: Asia/Hong_Kong\nmemory_language: zh-Hant\npi_model: openrouter/~example/model\n");
+    const pinned = await readFile(file, "utf8");
+    expect(choosePiModel("", pinned)).toBe("openrouter/~example/model");
+    expect(choosePiModel("openrouter/~example/from-env", pinned)).toBe("openrouter/~example/from-env");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
-  expect(defaultPiModel).toBe("openrouter/~deepseek/deepseek-flash-latest");
 });

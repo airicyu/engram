@@ -2,7 +2,7 @@
 
 ← [GUIDELINES](../GUIDELINES.md) · previous: [0.9.0](../0.9.0/INDEX.md) (`shipped`) · [changelog](../../../changelog.md) · [version](../../../version.md) · HOW: [docs/how.md](./docs/how.md) · WHY: [docs/reasoning.md](./docs/reasoning.md)
 
-**Status:** `in progress`
+**Status:** `shipped` (2026-12-02)
 
 > **Product sentence:** When distill creates or updates a node in this run, it rewrites Standing facts and Current situation so they match their jobs. Current situation is one present picture. Standing facts keep only facts that still hold. Dated episodes stay in the chain. Nodes this run does not touch stay as they are.
 

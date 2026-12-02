@@ -4,6 +4,28 @@
 
 ---
 
+## 0.11.0 — 未指定模型時用 Pi 預設（2026-12-02）
+
+見 [0.11.0](docs/roadmap/0.11.0/INDEX.md)。
+
+### Changed
+
+- `ENGRAM_PI_MODEL`、`PI_MODEL`、`workspace.yaml` 的 `pi_model` 都沒寫時，server 的 distill／ask 不再套 `openrouter/~deepseek/deepseek-flash-latest`，改用 Pi agent 自己的預設模型
+- `GET /status` 的 `pi_model` 在未指定時為 `null`
+- 新建立的 `workspace.yaml`（含 reset 與 `demo-engram-data`）不寫 `pi_model`。已有的那一行保持不變
+
+---
+
+## 0.10.0 — 本輪寫過的節點整段改寫（2026-12-02）
+
+見 [0.10.0](docs/roadmap/0.10.0/INDEX.md)。
+
+### Changed
+
+- Distill 本輪有建立或更新的 node，Standing facts 與 Current situation 整段換掉：現況是一幅現在，穩定事實只留仍成立的 bullet。Identity／Relation 只在身分或關係有變時改。本輪沒寫的 node 不動
+
+---
+
 ## 0.9.0 — 釐清一題一事實、未來視到期改寫、節點旁檔（2026-11-17）
 
 見 [0.9.0](docs/roadmap/0.9.0/INDEX.md)。

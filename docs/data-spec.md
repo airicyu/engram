@@ -56,13 +56,13 @@ Obsidian 開 `{store}/memories/`。`[[nodes/…]]` 與 `![[_attachments/uploads/
 ```yaml
 timezone: Asia/Hong_Kong
 memory_language: zh-Hant   # zh-Hant | zh-Hans | en
-pi_model: openrouter/~deepseek/deepseek-flash-latest   # server 派 Pi 用；可被 ENGRAM_PI_MODEL／PI_MODEL 覆蓋
+# pi_model: 可省略。有寫才覆寫 Pi 預設；可被 ENGRAM_PI_MODEL／PI_MODEL 覆蓋
 future_sight_window_days: 365   # 可省略；可被 ENGRAM_FUTURE_SIGHT_WINDOW_DAYS 覆蓋
 future_sight_upcoming_days: 30  # 可省略；可被 ENGRAM_FUTURE_SIGHT_UPCOMING_DAYS 覆蓋
 ```
 
 發生日時一律用此 timezone 解讀／寫入 offset。  
-`pi_model` 只影響 **Bun server 呼叫 SDK**；終端機直接跑 `pi` 仍用 `~/.pi/agent/settings.json`。
+`pi_model` 省略、且沒有 `ENGRAM_PI_MODEL`／`PI_MODEL` 時，Bun server 用 Pi 全域預設（`~/.pi/agent/settings.json`）。有寫才只影響 server 的 SDK；終端機直接跑 `pi` 仍用那份全域設定。
 
 ---
 
