@@ -70,7 +70,7 @@ These hold until an INDEX explicitly replaces one.
 2. **Thin pipeline is allowed.** `POST` → job → skill is fine. Putting "how memory understands the world" into TypeScript is not.
 3. **A fixed pipeline needs its own note** (order, why those steps are in the program, what the program must not decide). Authority: [`docs/architecture/orchestration.md`](docs/architecture/orchestration.md).
 4. **No** dream staging, approve/discard, or dream report. Store git is local-only, commits only after a successful server-listed write, and never pushes. A skill run straight from pi-agent does **not** auto-commit.
-5. **Distill gate.** Day is required. An open ISO week may have one short file at the normal week path, with frontmatter `open: true`. After that week ends, the next distill that touches it rewrites the file without `open`. Month / year are written only when that period has ended, or the user explicitly asks this run. Do not write an open month or year.
+5. **Distill gate.** Authority: `engram-distill` and [`docs/data-spec.md`](docs/data-spec.md) (when to write day / week / month / year). Day is required. An open week may exist. An open month or year may not.
 6. **Nodes.** Do not merge two nodes by name similarity. Merge and delete only when the user names the ids, via `engram-node`. Do not maintain `activity_score` in distill.
 7. **UI** stays static files under `web/`. Do not add React or Vite.
 
@@ -91,7 +91,7 @@ Do not copy a real vault into tests, demos, fixtures, or roadmap prose. If demo 
 | `engram-node` | Merge or delete a node the user named, and rewrite wikilinks. No UI, no HTTP |
 | `engram-reset` | Empty the store after confirmation. Runs the skill script |
 
-Chain: first line is a `##` subject title; life-line prose in full sentences. Week, month, and year files select; they are not a bound volume of the days.
+Chain prose: `engram-distill` and [`docs/data-spec.md`](docs/data-spec.md) (分題材、寫成文).
 
 ### Server (optional)
 
@@ -112,7 +112,7 @@ UI hashes: `#/events` `#/seek` `#/clarify` `#/memory`.
 - **Do not commit unless the user asks.** **Do not push unless the user asks.**
 - **Branches.** Do not pre-open a version branch named `vX.Y.Z`. Develop on `main`, or on a feature branch when the work should land later. Commit only when the user asks. Merge a feature branch into `main` only when the user asks. When a version is ready, the user creates the git tag by hand (for example `vX.Y.Z`). Do not create that tag, and do not push, unless the user asks. Open a merge request only when the user asks.
 - Anything discussed in chat but not written into the roadmap or a contract file **does not exist** for the next agent.
-- When a contract changes, update `docs/data-spec.md` and `docs/api.md` in the same work. Change `version.md` and `changelog.md` only when that version ships.
+- When a contract changes, update `docs/data-spec.md`, `docs/api.md`, this file, and the related skills in the same work. Change `version.md` and `changelog.md` only when that version ships.
 - Do not reset a real `ENGRAM_STORE_DIR` unless the user asks.
 
 ### Cutting a version
@@ -121,25 +121,8 @@ UI hashes: `#/events` `#/seek` `#/clarify` `#/memory`.
 
 Write the INDEX as `planned`. Set it to `in progress` when implementation starts. On a `roadmap-version` run, this session does that work after the design gate and `HANDOFF.md`.
 
-Only after the user says ship, set that INDEX to `shipped`, set `version.md`, add the changelog section, and delete the backlog file.
+Only after the user says ship: check the acceptance boxes, set that INDEX to `shipped`, set `version.md`, add the changelog section, and delete the backlog file. The contract files named above already match the change.
 
 If the previous version is not `shipped`, do not open a new version. This is a soft rule: remind the user, do not hard-block. If they still want it opened, open it.
 
 While a version is `in progress`, further work for that effort goes into that INDEX. Do not open the next version number for it.
-
----
-
-## Links
-
-| Doc | Use |
-|-----|-----|
-| [README.md](README.md) | Project home |
-| [docs/data-spec.md](docs/data-spec.md) | Vault shape |
-| [docs/api.md](docs/api.md) | HTTP |
-| [docs/architecture/orchestration.md](docs/architecture/orchestration.md) | Control plane vs skill |
-| [docs/code-design-principles.md](docs/code-design-principles.md) | How server and UI source is split |
-| [docs/roadmap/GUIDELINES.md](docs/roadmap/GUIDELINES.md) | How to write a version contract |
-| [docs/roadmap/agent-workflow.md](docs/roadmap/agent-workflow.md) | Review gates and Track flow |
-| [docs/roadmap/backlog/INDEX.md](docs/roadmap/backlog/INDEX.md) | Unscheduled ideas |
-| [changelog.md](changelog.md) | Shipped summary |
-| [version.md](version.md) | Current shipped version |

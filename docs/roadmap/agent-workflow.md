@@ -18,10 +18,10 @@
     → HANDOFF.md（含 paste-ready starter）
     → 本 session 實作（in progress）
     → 【建議】implementation-review
-    → 使用者說 ship 之後：INDEX `shipped`；version.md／changelog.md／契約；勾驗收；清 backlog
+    → 使用者說 ship 之後才標 `shipped`（見 AGENTS.md Cutting a version）
 ```
 
-小改可縮成：自足 INDEX（`planned`）→ 本 session 實作（`in progress`）→ 對照驗收。使用者說 ship 之後才標 `shipped`。
+小改可縮成：自足 INDEX（`planned`）→ 本 session 實作（`in progress`）→ 對照驗收。使用者說 ship 之後才標 `shipped`（見 AGENTS.md Cutting a version）。
 
 不要讓同一個長對話既腦暴、又實作、又自審。實作 agent **只認檔案、不認聊天**。
 
@@ -36,7 +36,7 @@
 | 實作 | 程式＋測試 | 發明 INDEX 未寫的語意；做非目標 |
 | 實作審查 | `docs/implementation-review.md` | 順便加功能 |
 
-出貨門檻：無未關閉 HIGH；驗收全勾；`bun test` 全綠；使用者明確說 ship。然後才把 INDEX 改成 `shipped`，並更新 `version.md` 與 `changelog.md`。在那之前維持 `in progress`。**不要 git commit，除非使用者明確要求。** 不要預先開 `vX.Y.Z` version branch；在 `main` 或 feature branch 開發。版本就緒的 git tag 由使用者手動建立。除非使用者要求，不要 merge、不要打 tag、不要 push、不要開 merge request。
+出貨門檻：無未關閉 HIGH；驗收全勾；`bun test` 全綠；使用者明確說 ship。git、分支，以及 `shipped` 怎麼改，見 [`AGENTS.md`](../../AGENTS.md) Working habits 與 Cutting a version。
 
 ---
 

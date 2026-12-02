@@ -15,7 +15,7 @@ disable-model-invocation: true
 
 本技能執行一份 **Engram roadmap 版本**。規範來源：[`docs/roadmap/agent-workflow.md`](../../../docs/roadmap/agent-workflow.md)、[`docs/roadmap/GUIDELINES.md`](../../../docs/roadmap/GUIDELINES.md)、根目錄 `AGENTS.md`。
 
-對使用者：**繁體中文書面語**。**Do not commit unless the user asks.** 留在 `main` 或 feature branch。不要預先開名為 `vX.Y.Z` 的 version branch。只有使用者要求才把 feature branch merge 進 `main`、開 merge request，或建立該版 git tag。版本就緒時，tag 由使用者手動建立。
+對使用者：**繁體中文書面語**。Commit、分支、tag、push、merge request 見根目錄 `AGENTS.md` Working habits。
 
 貼用 prompt 與報告骨架見同目錄：[prompts.md](prompts.md)、[review-template.md](review-template.md)。
 
@@ -64,7 +64,7 @@ disable-model-invocation: true
 
 - 勿把定案只留在 chat
 - 勿把 **真人記憶庫**（`ENGRAM_STORE_DIR`、旁鄰 `engram-data/`）正文寫進 INDEX／docs／reasoning／HANDOFF／審查報告。`demo-engram-data/` 虛構示範可作結構例，不要當真人日記抄
-- 主幹是 **skills 寫 live `memories/`**。Server 只讀檔、機械寫入（例如 append pending、落地圖檔）、以及 202 派 Pi。**禁止**把寫作規則做成 server 規則引擎，禁止搬 Engram dream staging／approve／lock
+- 架構禁令見根目錄 `AGENTS.md` Architecture rules
 - 勿在未同意前改 `docs/data-spec.md` 當「先做再說」
 - **沒有** `store_version` boot gate、**沒有** `docs/api-docs/`、**沒有** `bun run test:phases`。契約在 `docs/data-spec.md`、`docs/api.md`；測試指令 **`bun test`**
 - 本版若無目錄搬家：不要發明 migrate hop
@@ -174,9 +174,9 @@ Findings 分級與出貨門檻同 agent-workflow：HIGH 必須關；MEDIUM 預�
 - [ ] `bun test` 全綠
 - [ ] `version.md`、`changelog.md`、契約（`docs/data-spec.md`、`docs/api.md`、`AGENTS.md`、skills）已同步
 - [ ] 該構想已出貨則從 `docs/roadmap/backlog/` **刪列＋刪獨立檔**
-- [ ] INDEX 狀態 `shipped` **僅在**驗收與測試通過且使用者同意出貨時改；否則維持 `in progress`
+- [ ] INDEX 狀態依 `AGENTS.md` Cutting a version；使用者尚未說 ship 時維持 `in progress`
 
-**不要 git commit**，除非使用者明確要求。不要開 `vX.Y.Z` version branch，不要打 tag，不要 push，不要開 merge request，除非使用者要求。
+Commit、分支、tag、push、merge request 見根目錄 `AGENTS.md` Working habits。
 
 ---
 
