@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CLARIFY_GENERATE_MAX, clarifyQuotaResult, promptClarifyGenerate } from "./pi.ts";
+import { CLARIFY_GENERATE_MAX, clarifyQuotaResult, promptClarifyGenerate } from "./run.ts";
 
 test("zero new questions need a skip sentence and one to five do not", () => {
   expect(clarifyQuotaResult(0, "  No askable gap.  ")).toEqual({

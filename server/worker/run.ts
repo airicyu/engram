@@ -1,24 +1,15 @@
-import {
-  createAgentSession,
-  DefaultResourceLoader,
-  getAgentDir,
-  ModelRuntime,
-  resolveCliModel,
-  SessionManager,
-  SettingsManager,
-  type AgentSession,
-} from "@earendil-works/pi-coding-agent";
+/**
+ * Skill job order: prompts, early exit, Session A then Session B.
+ * The runner is chosen once per job. This file does not import an SDK.
+ */
+
 import { readdir, readFile } from "node:fs/promises";
-import {
-  clarifyBucketDir,
-  memoriesDir,
-  poolPendingPath,
-  repoRoot,
-  storeDir,
-} from "../config/paths.ts";
+import { join } from "node:path";
+import type { AgentRunner } from "../agent/runner.ts";
+import { memoriesDir, storeDir } from "../config/paths.ts";
+import { expiredFutureSightIds } from "../future-sight/index.ts";
 import type { Job } from "../jobs/index.ts";
 import { readWorkspace, stampInTimezone } from "../vault/index.ts";
-import { expiredFutureSightIds } from "../future-sight/index.ts";
 
 /** Ceiling for new asking files in one clarify-generate session. Zero is allowed. */
 export const CLARIFY_GENERATE_MAX = 5;
@@ -46,37 +37,15 @@ export function clarifyQuotaResult(
   return {};
 }
 
-const WRITE_TOOLS = ["read", "grep", "find", "ls", "edit", "write"] as const;
-/** Distill must delete `clarify/pending` after copying into history. write/edit cannot remove a file. */
-const DISTILL_TOOLS = [...WRITE_TOOLS, "bash"] as const;
-const READ_TOOLS = ["read", "grep", "find", "ls"] as const;
-
-function lastAssistantText(s: AgentSession): string {
-  const msgs = s.messages;
-  for (let i = msgs.length - 1; i >= 0; i--) {
-    const m = msgs[i];
-    if (!m || m.role !== "assistant") continue;
-    const parts = m.content;
-    if (!Array.isArray(parts)) continue;
-    const text = parts
-      .filter((c): c is { type: "text"; text: string } => c.type === "text")
-      .map((c) => c.text)
-      .join("");
-    if (text.trim()) return text;
-  }
-  const err = s.agent.state.errorMessage;
-  throw new Error(err ? `pi error: ${err}` : "pi empty assistant text");
-}
-
 /** Non-empty pending.jsonl lines + clarify/pending/*.md (excluding .gitkeep). */
-export async function countDistillWork(): Promise<{
+export async function countDistillWork(memoriesRoot = memoriesDir()): Promise<{
   poolLines: number;
   clarifyPending: number;
   total: number;
 }> {
   let poolLines = 0;
   try {
-    const raw = await readFile(poolPendingPath(), "utf8");
+    const raw = await readFile(join(memoriesRoot, "pool", "pending.jsonl"), "utf8");
     poolLines = raw
       .split("\n")
       .map((l) => l.trim())
@@ -87,7 +56,7 @@ export async function countDistillWork(): Promise<{
 
   let clarifyPending = 0;
   try {
-    const names = await readdir(clarifyBucketDir("pending"));
+    const names = await readdir(join(memoriesRoot, "clarify", "pending"));
     clarifyPending = names.filter((n) => n.endsWith(".md") && n !== ".gitkeep").length;
   } catch {
     clarifyPending = 0;
@@ -142,109 +111,9 @@ export function promptClarifyGenerate(): string {
   ].join("\n\n");
 }
 
-type SessionKind = "ingest" | "ask" | "distill" | "clarify-generate";
-
-async function openPiSession(opts: {
-  tools: readonly string[];
-  onLog: (line: string) => void;
-  label: string;
-}): Promise<AgentSession> {
-  const agentDir = getAgentDir();
-  const loader = new DefaultResourceLoader({
-    cwd: repoRoot,
-    agentDir,
-  });
-  await loader.reload();
-
-  const modelRuntime = await ModelRuntime.create();
-  const { pi_model } = await readWorkspace();
-  const explicit = pi_model
-    ? resolveCliModel({
-        cliModel: pi_model,
-        modelRuntime,
-      })
-    : null;
-  if (explicit?.error) throw new Error(`pi_model ${pi_model}: ${explicit.error}`);
-  if (pi_model && !explicit?.model) throw new Error(`pi_model ${pi_model}: unresolved`);
-  if (explicit?.model) {
-    opts.onLog(`${opts.label} model ${explicit.model.provider}/${explicit.model.id}`);
-    if (explicit.warning) opts.onLog(`${opts.label} model warning: ${explicit.warning}`);
-  } else {
-    opts.onLog(`${opts.label} model pi default`);
-  }
-
-  const settingsManager = explicit
-    ? SettingsManager.inMemory({
-        retry: { enabled: true, maxRetries: 2 },
-      })
-    : SettingsManager.create(repoRoot, agentDir);
-  if (!explicit) {
-    settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 2 } });
-  }
-
-  const thinkingLevel = explicit?.thinkingLevel ?? "high";
-  opts.onLog(`${opts.label} thinking ${thinkingLevel}`);
-
-  const { session, modelFallbackMessage } = await createAgentSession({
-    cwd: repoRoot,
-    agentDir,
-    tools: [...opts.tools],
-    ...(explicit?.model ? { model: explicit.model } : {}),
-    thinkingLevel,
-    modelRuntime,
-    resourceLoader: loader,
-    sessionManager: SessionManager.inMemory(),
-    settingsManager,
-  });
-  if (!explicit && session.model) {
-    opts.onLog(`${opts.label} model ${session.model.provider}/${session.model.id}`);
-  }
-  if (modelFallbackMessage) opts.onLog(`${opts.label} model fallback: ${modelFallbackMessage}`);
-
-  session.subscribe((event) => {
-    if (event.type === "agent_start") opts.onLog(`${opts.label} pi generating`);
-    if (event.type === "agent_end") opts.onLog(`${opts.label} pi done`);
-    if (event.type === "auto_retry_start") {
-      opts.onLog(
-        `${opts.label} retry ${event.attempt}/${event.maxAttempts}: ${event.errorMessage.slice(0, 160)}`,
-      );
-    }
-  });
-  return session;
-}
-
-async function promptSession(session: AgentSession, prompt: string): Promise<string> {
-  await session.prompt(prompt);
-  return lastAssistantText(session);
-}
-
-async function runOnePiSession(opts: {
-  tools: readonly string[];
-  prompt: string;
-  onLog: (line: string) => void;
-  label: string;
-}): Promise<string> {
-  const session = await openPiSession(opts);
+async function countAskingFiles(memoriesRoot: string): Promise<number> {
   try {
-    return await promptSession(session, opts.prompt);
-  } finally {
-    session.dispose();
-  }
-}
-
-/** Session A is one prompt. The skill owns finishing chain, nodes, and archive. */
-async function runDistillSession(onLog: (line: string) => void, today: string): Promise<string> {
-  return runOnePiSession({
-    tools: DISTILL_TOOLS,
-    prompt: promptDistillOnly(today),
-    onLog,
-    label: "distill",
-  });
-}
-
-async function countAskingFiles(): Promise<number> {
-  try {
-    const names = await readdir(clarifyBucketDir("asking"));
+    const names = await readdir(join(memoriesRoot, "clarify", "asking"));
     return names.filter((n) => n.endsWith(".md") && n !== ".gitkeep").length;
   } catch {
     return 0;
@@ -258,14 +127,18 @@ export type DistillRunResult = { text: string; clarifySkipReason?: string };
  * Session A distill-only → (if work) Session B clarify-generate.
  * New asking files: 0 with a reason, or 1–5. No minimum and no retry.
  */
-async function runDistillOrchestrated(onLog: (line: string) => void): Promise<DistillRunResult> {
-  const before = await countDistillWork();
+export async function runDistillOrchestrated(
+  onLog: (line: string) => void,
+  runner: AgentRunner,
+  memoriesRoot = memoriesDir(),
+): Promise<DistillRunResult> {
+  const before = await countDistillWork(memoriesRoot);
   onLog(
     `distill work before: poolLines=${before.poolLines} clarifyPending=${before.clarifyPending} total=${before.total}`,
   );
 
   const todayForGate = stampInTimezone((await readWorkspace()).timezone).ts.slice(0, 10);
-  const expiredFuture = await expiredFutureSightIds(memoriesDir(), todayForGate);
+  const expiredFuture = await expiredFutureSightIds(memoriesRoot, todayForGate);
   if (before.total === 0 && expiredFuture.length === 0) {
     onLog("distill early-exit: nothing to distill; skip clarify-generate");
     return { text: "early-exit: no pending pool or clarify to distill; skipped clarify-generate" };
@@ -276,9 +149,13 @@ async function runDistillOrchestrated(onLog: (line: string) => void): Promise<Di
 
   const today = todayForGate;
   onLog(`distill… (session A: engram-distill; today=${today})`);
-  const distillText = await runDistillSession(onLog, today);
+  const distillText = await runner.run({
+    kind: "distill",
+    prompt: promptDistillOnly(today),
+    onLog,
+  });
 
-  const after = await countDistillWork();
+  const after = await countDistillWork(memoriesRoot);
   onLog(
     `distill work after: poolLines=${after.poolLines} clarifyPending=${after.clarifyPending} total=${after.total}`,
   );
@@ -287,17 +164,16 @@ async function runDistillOrchestrated(onLog: (line: string) => void): Promise<Di
     return { text: ["## distill", distillText, "", "asking_skipped=future-sight-only"].join("\n") };
   }
 
-  const askingBeforeGenerate = await countAskingFiles();
+  const askingBeforeGenerate = await countAskingFiles(memoriesRoot);
 
   onLog("clarify-generate… (session B: engram-clarify-generate)");
-  const genText = await runOnePiSession({
-    tools: WRITE_TOOLS,
+  const genText = await runner.run({
+    kind: "clarify-generate",
     prompt: promptClarifyGenerate(),
     onLog,
-    label: "clarify-generate",
   });
 
-  const askingAfter = await countAskingFiles();
+  const askingAfter = await countAskingFiles(memoriesRoot);
   const created = Math.max(0, askingAfter - askingBeforeGenerate);
   onLog(`clarify-generate asking count: total=${askingAfter} new=${created}`);
   const quota = clarifyQuotaResult(created, genText);
@@ -319,13 +195,14 @@ async function runDistillOrchestrated(onLog: (line: string) => void): Promise<Di
 export async function runSkillJob(
   job: Job,
   onLog: (line: string) => void,
+  runner?: AgentRunner,
 ): Promise<DistillRunResult> {
+  const selected = runner ?? (await import("../agent/select.ts")).selectAgent();
   if (job.kind === "distill") {
-    return runDistillOrchestrated(onLog);
+    return runDistillOrchestrated(onLog, selected);
   }
 
-  const tools = job.kind === "ask" ? READ_TOOLS : WRITE_TOOLS;
+  const kind = job.kind === "ingest" ? "ingest" : "ask";
   const prompt = job.kind === "ingest" ? promptIngest(job) : promptAsk(job);
-  const label: SessionKind = job.kind === "ingest" ? "ingest" : "ask";
-  return { text: await runOnePiSession({ tools, prompt, onLog, label }) };
+  return { text: await selected.run({ kind, prompt, onLog }) };
 }

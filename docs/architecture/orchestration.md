@@ -5,7 +5,7 @@
 ## 一句話
 
 **調度寫死在 program，把判斷還給 skill**——而且調度本身必須有 WHY 文件，不能只有程式。  
-`POST /distill`：**兩次獨立 Pi session**（不是同一 prompt 寫「Phase 1 then Phase 2」）；skill 只負責判斷「怎麼寫／問什麼」。
+`POST /distill`：**兩次獨立 agent session**（不是同一 prompt 寫「Phase 1 then Phase 2」）；skill 只負責判斷「怎麼寫／問什麼」。哪一家 runner 由 `ENGRAM_AGENT` 決定（未設為 `pi`）。
 
 ## 為什麼控制面要寫死在 program
 
@@ -13,7 +13,7 @@
 |-----------------|----------------------|
 | HTTP → job／202、單 worker、鎖 | 要可重試、可觀測、避免雙開 Pi 互踩 vault |
 | distill **之後**是否跑 clarify-generate | 有 work 才生題；交給模型「記得跑第二階段」會漏（實測：單 session 兩 phase prompt 常在 distill 後停）。題數由 skill 決定，0–5，5 是上限 |
-| **兩次** `createAgentSession` | 乾淨 context，避免 distill 寫完就停 |
+| **兩次** agent session | 乾淨 context，避免 distill 寫完就停。`pi` 用 `createAgentSession`；`grok` 用 Cursor SDK 的一次 `Agent.prompt` |
 | 空庫早退 → **跳過** generate | 機械：開始前 pool 列數加 clarify pending 為 0，且沒有 `anchor_end` 早於今天的未來視條目，則不跑 Session A。只有過期未來視時仍跑 Session A，但不跑 Session B |
 | 新建 asking ＞ 5，或 0 題且回覆為空白 → job **failed** | 上限與「跳過要留一句」是機械計數；0 題且有一句原因是成功，不是失敗 |
 | 讀／搬／校驗 path、MIME、對稱 attachments | 確定性 I／O，不需要語意 |
@@ -30,12 +30,14 @@ POST /distill
        計算 work = pending.jsonl 非空行數 + clarify/pending/*.md（不含 .gitkeep）
        若 pool＋clarify pending 為 0，且沒有 anchor_end 早於今天的未來視條目 → early-exit，跳過 generate，job completed
        若只有過期未來視 → Session A，成功後跳過 Session B
-       Session A（新 Pi session）：engram-distill only
-         · prompt 帶入當地今天（workspace timezone）與 thinkingLevel high（模型字串自帶等級時用該等級）
+       Session A（新 agent session）：engram-distill only
+         · prompt 帶入當地今天（workspace timezone）
+         · Pi：thinkingLevel high（模型字串自帶等級時用該等級）
+         · Grok：不傳 thinking 參數，log 為 thinking sdk-default
          · 吸收 clarify/pending · 寫 chain／nodes · archive pool
          · 禁止寫 clarify/asking
          · 一輪 prompt。停筆後不核對缺檔，也不在同一 session 再 prompt
-       Session B（新 Pi session）：engram-clarify-generate only
+       Session B（新 agent session）：engram-clarify-generate only
          · 新建 asking 檔 0–5（計本輪新增，不是郵箱總數）。沒有第二輪 retry
          · 0 且回覆 trim 後非空 → job 成功，`output.clarify_skip_reason` 為該回覆
          · 1–5 → job 成功，不寫 `clarify_skip_reason`
@@ -43,7 +45,7 @@ POST /distill
   → 中途 progress：console.log + saveJob（UI／GET /jobs/:id 可見 distill…／clarify-generate…）
 ```
 
-實作錨點：`server/worker/pi.ts`（`runDistillOrchestrated`，兩次 session）、`server/index.ts`（mutex、progress）。  
+實作錨點：`server/worker/run.ts`（`runDistillOrchestrated`，兩次 session）、`server/agent/pi.ts`、`server/agent/grok.ts`、`server/index.ts`（mutex、progress）。  
 契約：兩次獨立 session 仍來自 0.3.0。題數與跳過句以 [`docs/roadmap/0.9.0/INDEX.md`](../roadmap/0.9.0/INDEX.md) 為準。0.3.0 已定案 #5 的下限與 retry 不再適用。上限是 5。
 
 ## 禁區
@@ -59,5 +61,6 @@ POST /distill
 |------------|-----|
 | 題目怎麼問、問什麼 | `.agents/skills/engram-clarify-generate` |
 | 日記／node 怎麼寫 | `.agents/skills/engram-distill` |
-| 是否兩 session、配額、早退、retry／fail | `server/worker/pi.ts`、`server/future-sight/index.ts`＋本檔 |
+| 是否兩 session、配額、早退、retry／fail | `server/worker/run.ts`、`server/future-sight/index.ts`＋本檔 |
+| 哪一家 runner、模型 id、工具 | `server/agent/pi.ts` 或 `server/agent/grok.ts` |
 | 機械 HTTP 形狀 | `docs/api.md`＋server 路由 |

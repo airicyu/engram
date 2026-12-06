@@ -3,8 +3,8 @@
 預設 `http://127.0.0.1:8797`（`ENGRAM_PORT` 覆蓋 `.env` 的同名鍵，再落到 `8797`）。無 auth。
 
 讀取型 GET **同步讀檔**，毫秒級。  
-機械寫入（`POST /events`、上傳附圖、釐清 submit／delete／aside）**同步落檔**（不經 Pi）。  
-會跑 Pi skill 的操作（`/distill`、`/ask`）**一律 202 + job**。
+機械寫入（`POST /events`、上傳附圖、釐清 submit／delete／aside）**同步落檔**（不經 agent）。  
+會跑 skill 的操作（`/distill`、`/ask`）**一律 202 + job**。Runner 由 `ENGRAM_AGENT` 選擇（`pi` 或 `grok`，未設為 `pi`）。
 
 **Store git（0.3.2）：** 下列操作**成功**結束後，server 可能在 `{store}` 根自動 `git init`（若尚無）並 **local commit**（單行 message `engram: …`；不含正文）。失敗只記 log，不改已成功 HTTP。**不** push。**不**含純 skill CLI 直寫 vault 或唯讀 GET。
 
@@ -18,7 +18,7 @@
 
 | 方法 | 說明 |
 |------|------|
-| `GET /status` | `store_dir`、`timezone`、`pi_model`（未指定為 `null`，session 用 Pi 全域預設）、`queue` |
+| `GET /status` | `store_dir`、`timezone`、`agent`（`ENGRAM_AGENT`；未設為 `pi`；其他非空字串原樣返回，job 在 session 前失敗）、`pi_model`（未指定為 `null`，Pi session 用 Pi 全域預設）、`grok_model`（未指定為 `null`，Grok session 用 model id `auto`）、`queue` |
 | `GET /pool` | `{ pending, archived }` 各為事件陣列（新→舊） |
 | `GET /chain?level=day\|week\|month\|year` | `{ level, ids, items: [{ id, preview?, start?, end? }] }`（新→舊；`preview` 機械截取正文；週項含 `start`／`end`） |
 | `GET /chain/{level}/{id}` | `{ id, present, markdown, path? }`。`level=week` 時 `id` 須為 `YYYY-Www-MMDD`（`MMDD`＝該 ISO 週週一）；非法 → **400** `invalid_week_id`。週詳情另回 `start`／`end`（`YYYY-MM-DD`，週一～週日），即使 `present: false` |

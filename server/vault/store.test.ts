@@ -12,7 +12,7 @@ import {
   port,
   storeDir,
 } from "../config/paths.ts";
-import { choosePiModel, readPool, stampInTimezone } from "./memories.ts";
+import { chooseGrokModel, choosePiModel, readPool, readWorkspaceFrom, stampInTimezone } from "./memories.ts";
 
 test("store dir default is demo-engram-data", () => {
   expect(defaultStoreDirRel).toBe("./demo-engram-data");
@@ -74,6 +74,20 @@ test("pi_model is explicit or left to pi", async () => {
     const pinned = await readFile(file, "utf8");
     expect(choosePiModel("", pinned)).toBe("openrouter/~example/model");
     expect(choosePiModel("openrouter/~example/from-env", pinned)).toBe("openrouter/~example/from-env");
+    expect(chooseGrokModel("", pinned)).toBeNull();
+    expect(chooseGrokModel("", "grok_model: composer-2.5\n")).toBe("composer-2.5");
+    expect(chooseGrokModel("composer-2", "grok_model: composer-2.5\n")).toBe("composer-2");
+    const prev = process.env.ENGRAM_GROK_MODEL;
+    delete process.env.ENGRAM_GROK_MODEL;
+    try {
+      await writeFile(file, "timezone: Asia/Hong_Kong\nmemory_language: zh-Hant\ngrok_model: composer-2.5\n");
+      expect((await readWorkspaceFrom(dir)).grok_model).toBe("composer-2.5");
+      await writeFile(file, "timezone: Asia/Hong_Kong\nmemory_language: zh-Hant\n");
+      expect((await readWorkspaceFrom(dir)).grok_model).toBeNull();
+    } finally {
+      if (prev === undefined) delete process.env.ENGRAM_GROK_MODEL;
+      else process.env.ENGRAM_GROK_MODEL = prev;
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

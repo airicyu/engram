@@ -56,13 +56,15 @@ Obsidian 開 `{store}/memories/`。`[[nodes/…]]` 與 `![[_attachments/uploads/
 ```yaml
 timezone: Asia/Hong_Kong
 memory_language: zh-Hant   # zh-Hant | zh-Hans | en
-# pi_model: 可省略。有寫才覆寫 Pi 預設；可被 ENGRAM_PI_MODEL／PI_MODEL 覆蓋。Server session 的 thinkingLevel 預設 high；模型字串自己帶等級時用那個等級
+# pi_model: 可省略。有寫才覆寫 Pi 預設；可被 ENGRAM_PI_MODEL／PI_MODEL 覆蓋。未設 ENGRAM_PI_THINKING 時，Pi session 的 thinkingLevel 用模型字串自帶等級，否則 high
+# grok_model: 可省略。有寫才覆寫 Grok 的 auto；可被 ENGRAM_GROK_MODEL 覆蓋。Grok session 不傳 thinking 參數（log：thinking sdk-default）
 future_sight_window_days: 365   # 可省略；可被 ENGRAM_FUTURE_SIGHT_WINDOW_DAYS 覆蓋
 future_sight_upcoming_days: 30  # 可省略；可被 ENGRAM_FUTURE_SIGHT_UPCOMING_DAYS 覆蓋
 ```
 
 發生日時一律用此 timezone 解讀／寫入 offset。  
-`pi_model` 省略、且沒有 `ENGRAM_PI_MODEL`／`PI_MODEL` 時，Bun server 用 Pi 全域預設（`~/.pi/agent/settings.json`）。有寫才只影響 server 的 SDK；終端機直接跑 `pi` 仍用那份全域設定。
+`pi_model` 省略、且沒有 `ENGRAM_PI_MODEL`／`PI_MODEL` 時，Bun server 的 Pi runner 用 Pi 全域預設（`~/.pi/agent/settings.json`）。有寫才只影響 Pi runner；終端機直接跑 `pi` 仍用那份全域設定。  
+`grok_model` 省略、且沒有 `ENGRAM_GROK_MODEL` 時，Grok runner 用 Cursor model id `auto`。`ENGRAM_GROK_CONTEXT`、`ENGRAM_GROK_REASONING_EFFORT`、`ENGRAM_GROK_FAST` 有寫才送進 `model.params`（對應 `context`、`reasoning_effort`、`fast`）；空白或未設就略過該參數。`fast=false` 是 non-fast。`ENGRAM_AGENT=grok` 時，process 環境有 `CURSOR_API_KEY` 就用它（不讀倉庫 `.env`）。沒有時 SDK 用 `Cursor.auth.login()` 存的 key（`~/.cursor/sdk/auth.json`），不讀 Grok CLI 的登入。
 
 ---
 

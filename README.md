@@ -24,9 +24,9 @@ pi          # 互動裡 /login openrouter（或選 API key）
 export OPENROUTER_API_KEY=sk-or-...
 ```
 
-之後在**本倉庫根目錄**開 `pi`，它會載入 `.agents/skills/`。Server 用同一套 `ModelRuntime.create()`（預設讀 `~/.pi/agent/` 與上述 API key env）。倉庫根 `.env` 只給 `ENGRAM_STORE_DIR`／`ENGRAM_PORT`，**不要**把模型 token 寫進去。
+之後在**本倉庫根目錄**開 `pi`，它會載入 `.agents/skills/`。Server 的 Pi runner 用同一套 `ModelRuntime.create()`（預設讀 `~/.pi/agent/` 與上述 API key env）。`ENGRAM_AGENT=grok` 時改走 Cursor SDK 本機 agent（`cwd` 為倉庫根，`settingSources` 為 `project`，所以讀得到 `.agents/skills/`）。process 環境有 `CURSOR_API_KEY` 就用它；沒有則用 SDK 已存的 `Cursor.auth.login()`，不讀 Grok CLI 登入。倉庫根 `.env` 只給 `ENGRAM_STORE_DIR`／`ENGRAM_PORT`，**不要**把模型 token 寫進去。
 
-沒寫 `pi_model`、也沒設 `ENGRAM_PI_MODEL`／`PI_MODEL` 時，Bun server 用 Pi 全域預設（`~/.pi/agent/settings.json`）。有寫才只影響 server 的 SDK。
+沒寫 `pi_model`、也沒設 `ENGRAM_PI_MODEL`／`PI_MODEL` 時，Pi runner 用 Pi 全域預設（`~/.pi/agent/settings.json`）。有寫才只影響 Pi runner。沒寫 `grok_model`、也沒設 `ENGRAM_GROK_MODEL` 時，Grok runner 用 model id `auto`。`ENGRAM_GROK_CONTEXT`、`ENGRAM_GROK_REASONING_EFFORT`、`ENGRAM_GROK_FAST` 有值才送對應 param，沒寫就略過。
 
 只開 UI 翻示範庫可以不呼叫模型；**distill／ask（以及 pi-agent ingest）沒有可用憑證會失敗**。
 
@@ -52,7 +52,7 @@ bun run dev
 
 定時沉澱：系統 crontab 對 `POST /distill` 打一槍即可（與 UI 沉澱按鈕同一 worker；**不**內建 cron daemon）。
 
-設定：`ENGRAM_STORE_DIR`（環境變數覆蓋 `.env`，未設預設 `./demo-engram-data`）、`ENGRAM_PORT`（同樣，預設 `8797`）、`ENGRAM_TZ`、`ENGRAM_PI_MODEL` 或 `PI_MODEL`（覆蓋記憶庫 `workspace.yaml` 的 `pi_model`；都沒寫則用 Pi 全域預設）。
+設定：`ENGRAM_STORE_DIR`（環境變數覆蓋 `.env`，未設預設 `./demo-engram-data`）、`ENGRAM_PORT`（同樣，預設 `8797`）、`ENGRAM_TZ`、`ENGRAM_AGENT`（`pi` 或 `grok`，未設為 `pi`）、`ENGRAM_PI_MODEL` 或 `PI_MODEL`（覆蓋記憶庫 `workspace.yaml` 的 `pi_model`；都沒寫則用 Pi 全域預設）、`ENGRAM_PI_THINKING`（可省略；有寫才蓋過模型字串裡的 thinking，否則維持該等級或 `high`）、`ENGRAM_GROK_MODEL`（覆蓋 `grok_model`；都沒寫則用 `auto`）、`ENGRAM_GROK_CONTEXT`／`ENGRAM_GROK_REASONING_EFFORT`／`ENGRAM_GROK_FAST`（有值才送 param）。`CURSOR_API_KEY` 只放 process 環境。沒設時 SDK 用 `Cursor.auth.login()` 存下的 key，不讀 Grok CLI 登入。
 
 ## 為什麼 API 不會等 Pi 等到 timeout
 
@@ -61,7 +61,7 @@ Pi 可能跑數十秒到數分鐘。若 POST 同步 `await session.prompt()`，�
 做法：
 
 1. POST 只建 `{store}/jobs/{id}.json`（store 根，不進 `memories/`）並入列，**202** 立刻返回
-2. 背景單一 worker 再 `createAgentSession`＋`prompt`
+2. 背景單一 worker 再跑所選 runner 的一輪 prompt（Pi：`createAgentSession`；Grok：`Agent.prompt`）
 3. 客戶端 poll `GET /jobs/{id}`（本 UI 約每 1.5s）
 4. 完成後再打對應 GET 重整畫面
 

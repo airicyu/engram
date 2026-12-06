@@ -28,16 +28,17 @@ test("distill skill absorbs or dismisses every pending clarify file", async () =
   expect(md).toContain("不要發明");
 });
 
-test("pi.ts program-orchestrates two independent sessions", async () => {
-  const md = await readFile(join(root, "server/worker/pi.ts"), "utf8");
+test("run.ts program-orchestrates two independent sessions", async () => {
+  const md = await readFile(join(root, "server/worker/run.ts"), "utf8");
   expect(md).toContain("engram-distill");
   expect(md).toContain("engram-clarify-generate");
   expect(md).toContain("CLARIFY_GENERATE_MAX");
   expect(md).not.toContain("CLARIFY_GENERATE_MIN");
   expect(md).toContain("runDistillOrchestrated");
-  expect(md).toContain("createAgentSession");
   expect(md).not.toMatch(/Phase 1.*Phase 2|two-phase distill job \(same store\)/s);
   expect(md).not.toContain("retry generate");
+  const pi = await readFile(join(root, "server/agent/pi.ts"), "utf8");
+  expect(pi).toContain("createAgentSession");
 });
 
 test("clarify-generate skill does not ask about empty days", async () => {
@@ -57,7 +58,7 @@ test("distill and ask skills describe the open week marker", async () => {
 
 test("orchestration.md documents two sessions", async () => {
   const md = await readFile(join(root, "docs/architecture/orchestration.md"), "utf8");
-  expect(md).toContain("兩次獨立 Pi session");
+  expect(md).toContain("兩次獨立 agent session");
   expect(md).toContain("Session A");
   expect(md).toContain("Session B");
 });

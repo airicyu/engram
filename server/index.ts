@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { failStuckRunning, listJobs, loadJob, newJobId, saveJob, type Job, type JobKind } from "./jobs/index.ts";
-import { runSkillJob } from "./worker/pi.ts";
+import { agentSetting } from "./agent/select.ts";
+import { runSkillJob } from "./worker/run.ts";
 import { missingDaysInSpan, poolLocalDates } from "./worker/missing-days.ts";
 import { isValidWeekId } from "./chain/time.ts";
 import { countFutureSightAnchors, readFutureSightSettings, sweepFutureSight } from "./future-sight/index.ts";
@@ -160,7 +161,9 @@ const server = Bun.serve({
         store_dir: storeDir,
         timezone: ws.timezone,
         memory_language: ws.memory_language,
+        agent: agentSetting(),
         pi_model: ws.pi_model,
+        grok_model: ws.grok_model,
         future_sight_active_count: fsCounts.total,
         future_sight_upcoming_count: fsCounts.upcoming,
         future_sight_long_term_count: fsCounts.longTerm,

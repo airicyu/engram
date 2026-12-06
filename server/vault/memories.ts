@@ -33,6 +33,8 @@ export type Workspace = {
   memory_language: string;
   /** Set only by `ENGRAM_PI_MODEL`, `PI_MODEL`, or `workspace.yaml` `pi_model`. Null uses Pi's own default. */
   pi_model: string | null;
+  /** Set only by `ENGRAM_GROK_MODEL` or `workspace.yaml` `grok_model`. Null means the Grok session uses `auto`. */
+  grok_model: string | null;
 };
 
 /** Empty env and a missing file line yield null. Env wins over the file. */
@@ -41,8 +43,15 @@ export function choosePiModel(fromEnv: string, fileText: string | null): string 
   return fromEnv.trim() || fromFile || null;
 }
 
+/** Empty env and a missing `grok_model` line yield null. Env wins over the file. */
+export function chooseGrokModel(fromEnv: string, fileText: string | null): string | null {
+  const fromFile = fileText?.match(/^grok_model:\s*(.+)$/m)?.[1]?.trim() ?? "";
+  return fromEnv.trim() || fromFile || null;
+}
+
 export async function readWorkspaceFrom(dir: string): Promise<Workspace> {
   const fromEnv = readSetting("ENGRAM_PI_MODEL") || process.env.PI_MODEL?.trim() || "";
+  const grokEnv = readSetting("ENGRAM_GROK_MODEL") ?? "";
   try {
     const text = await readFile(join(dir, "workspace.yaml"), "utf8");
     const tz = text.match(/^timezone:\s*(.+)$/m)?.[1]?.trim() ?? "Asia/Hong_Kong";
@@ -51,12 +60,14 @@ export async function readWorkspaceFrom(dir: string): Promise<Workspace> {
       timezone: tz,
       memory_language: lang,
       pi_model: choosePiModel(fromEnv, text),
+      grok_model: chooseGrokModel(grokEnv, text),
     };
   } catch {
     return {
       timezone: readSetting("ENGRAM_TZ") ?? "Asia/Hong_Kong",
       memory_language: "zh-Hant",
       pi_model: choosePiModel(fromEnv, null),
+      grok_model: chooseGrokModel(grokEnv, null),
     };
   }
 }

@@ -15,7 +15,7 @@ description: 把 Engram 記憶庫重設成初始空狀態（清空 pending／arc
 
 保留：
 
-- `workspace.yaml`（時區、語言、`pi_model` **不要重置成預設**，除非檔案不存在）
+- `workspace.yaml`（時區、語言、`pi_model`、`grok_model` **不要重置成預設**，除非檔案不存在）
 - `{store}/.gitignore`、`workspace.yaml`
 - `memories/pool/.gitkeep`、`memories/chain/.gitkeep`、`memories/nodes/.gitkeep`、`memories/_attachments/uploads/.gitkeep`、`memories/clarify/{asking,pending,history}/.gitkeep`（若 script 有建）、`jobs/.gitkeep`
 

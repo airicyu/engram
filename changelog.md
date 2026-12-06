@@ -4,6 +4,24 @@
 
 ---
 
+## 0.13.0 — Pi 與 Grok 兩種 agent runner（2026-12-06）
+
+見 [0.13.0](docs/roadmap/0.13.0/INDEX.md)。
+
+### Added
+
+- `ENGRAM_AGENT` 選擇 server 的 skill session runner。未設為 `pi`。`grok` 用 `@cursor/sdk` 在本機跑一輪 `Agent.prompt`，`cwd` 為倉庫根，並載入 `.agents/skills/`
+- `ENGRAM_GROK_MODEL` 或 `workspace.yaml` 的 `grok_model`。都沒寫時 model id 為 `auto`。`GET /status` 增加 `agent` 與 `grok_model`
+- 有值才送的 Grok 參數：`ENGRAM_GROK_CONTEXT`、`ENGRAM_GROK_REASONING_EFFORT`、`ENGRAM_GROK_FAST`
+- 可選的 `ENGRAM_PI_THINKING`（`off`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`）。沒寫則沿用模型字串裡的等級，否則 `high`
+
+### Changed
+
+- Distill 與 ask 的編排留在 `server/worker/run.ts`。Pi session 在 `server/agent/pi.ts`，Grok session 在 `server/agent/grok.ts`
+- 沒有 `CURSOR_API_KEY` 時不在呼叫前失敗，改為略過 `apiKey`，讓 SDK 使用 `Cursor.auth.login()` 存下的登入。該登入不是 Grok CLI 或 App 的登入
+
+---
+
 ## 0.12.0 — Distill 一輪寫完，thinking 預設 high（2026-12-06）
 
 見 [0.12.0](docs/roadmap/0.12.0/INDEX.md)。
