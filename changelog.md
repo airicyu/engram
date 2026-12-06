@@ -4,6 +4,24 @@
 
 ---
 
+## 0.12.0 — Distill 一輪寫完，thinking 預設 high（2026-12-06）
+
+見 [0.12.0](docs/roadmap/0.12.0/INDEX.md)。
+
+### Changed
+
+- Session A 只送一次 `engram-distill` prompt（store、當地今天、不要寫 asking）。不再核對缺檔，也不在同一 session 續跑
+- Distill skill 分成順序主檔、`chain-prose.md`、`nodes.md`
+- Server 的每次 Pi session 都傳 `thinkingLevel`，模型字串沒帶等級時為 `high`。0.11.0 的 explicit `low` 與未指定模型時不傳 thinking 不再適用
+- 過期未來視 id 改由 `server/future-sight/index.ts` 的 `expiredFutureSightIds` 提供。`distill-gate.ts` 已刪
+
+### Removed
+
+- `server/store.ts`（改從 `server/vault/index.ts` 匯入）
+- `scripts/seed-vip-pending.ts`
+
+---
+
 ## 0.11.0 — 未指定模型時用 Pi 預設（2026-12-02）
 
 見 [0.11.0](docs/roadmap/0.11.0/INDEX.md)。

@@ -270,3 +270,27 @@ export async function sweepFutureSight(
     future_sight_upcoming_days: settings.upcomingDays,
   };
 }
+
+/** Ids in either zone whose anchor_end is before local today. */
+export async function expiredFutureSightIds(memoriesRoot: string, today: string): Promise<string[]> {
+  const ids: string[] = [];
+  for (const zone of ["upcoming", "longTerm"] as const) {
+    let text = "";
+    try {
+      text = await readFile(join(memoriesRoot, "future-sight", `${zone}.md`), "utf8");
+    } catch {
+      continue;
+    }
+    if (!text.trim()) continue;
+    let anchors;
+    try {
+      anchors = parseZoneFile(text, zone);
+    } catch {
+      continue;
+    }
+    for (const anchor of anchors) {
+      if (anchor.anchor_end < today) ids.push(anchor.id);
+    }
+  }
+  return ids;
+}

@@ -31,12 +31,10 @@ POST /distill
        若 pool＋clarify pending 為 0，且沒有 anchor_end 早於今天的未來視條目 → early-exit，跳過 generate，job completed
        若只有過期未來視 → Session A，成功後跳過 Session B
        Session A（新 Pi session）：engram-distill only
-         · prompt 帶入當地今天（workspace timezone）
+         · prompt 帶入當地今天（workspace timezone）與 thinkingLevel high（模型字串自帶等級時用該等級）
          · 吸收 clarify/pending · 寫 chain／nodes · archive pool
          · 禁止寫 clarify/asking
-         · 模型停筆後，程式核對本輪產物：開跑時的 pool 列已入 archived 且離開 pending；開跑時的 clarify/pending 檔已在 history/，且 frontmatter 恰好有一個 trim 後非空的 `absorbed_at` 或 `dismissed_because`（不掃其他 history，含 DELETE 寫入的 `dismissed: true`）；本輪新建或改寫的日檔若落在已結束 ISO 週（今天晚於該週日），週記檔必須存在且新於那些日檔；若日檔落在已結束月份（今天的 YYYY-MM 晚於該月），或本輪重寫的已結束週與該月重疊，月記檔必須存在且新於那些日檔與週記；若本輪碰到已結束的年份（今天的年份晚於該年），年記檔必須存在且新於該年的日檔、週記與月記
-         · 有缺：同一 session 再 prompt 一次，列出缺的檔，從中間繼續
-         · 續跑後仍缺 → job failed，不進入 Session B
+         · 一輪 prompt。停筆後不核對缺檔，也不在同一 session 再 prompt
        Session B（新 Pi session）：engram-clarify-generate only
          · 新建 asking 檔 0–5（計本輪新增，不是郵箱總數）。沒有第二輪 retry
          · 0 且回覆 trim 後非空 → job 成功，`output.clarify_skip_reason` 為該回覆
@@ -61,5 +59,5 @@ POST /distill
 |------------|-----|
 | 題目怎麼問、問什麼 | `.agents/skills/engram-clarify-generate` |
 | 日記／node 怎麼寫 | `.agents/skills/engram-distill` |
-| 是否兩 session、配額、早退、Session A 續跑／fail、retry／fail | `server/worker/pi.ts`、`server/worker/distill-gate.ts`＋本檔 |
+| 是否兩 session、配額、早退、retry／fail | `server/worker/pi.ts`、`server/future-sight/index.ts`＋本檔 |
 | 機械 HTTP 形狀 | `docs/api.md`＋server 路由 |

@@ -18,13 +18,7 @@ import {
 } from "../config/paths.ts";
 import type { Job } from "../jobs/index.ts";
 import { readWorkspace, stampInTimezone } from "../vault/index.ts";
-import {
-  distillGaps,
-  expiredFutureSightIds,
-  formatDistillGaps,
-  snapshotDistill,
-  type DistillGap,
-} from "./distill-gate.ts";
+import { expiredFutureSightIds } from "../future-sight/index.ts";
 
 /** Ceiling for new asking files in one clarify-generate session. Zero is allowed. */
 export const CLARIFY_GENERATE_MAX = 5;
@@ -131,46 +125,7 @@ function promptDistillOnly(today: string): string {
     `Follow the skill engram-distill.`,
     `Memory store directory (absolute): ${store}`,
     `Local today is ${today} (workspace timezone). Do not treat an event timestamp or a date inside the note as today.`,
-    `A week is closed when ${today} is after that week's Sunday. If you create or update a day file in a closed week, rewrite that week's chain file without frontmatter open: true before you stop.`,
-    `If you create or update a day file in the still-open ISO week, rewrite that same week path with frontmatter open: true before you stop. Do not write an open month or year unless the user asked this run.`,
-    `A month is closed when ${today.slice(0, 7)} is after that month. If you create or update a day in a closed month, or a week file that overlaps a closed month, write that month's chain file after the week file and before you stop.`,
-    `A year is closed when ${today.slice(0, 4)} is after that year. If this run touches a closed year, write that year's chain file after its month file and before you stop.`,
-    `If a future-sight item has anchor_end before today, rewrite it in this session even when the pool and clarify pending are empty. Dated items end as happened, rescheduled, or dropped. Intent items are not marked done or failed only because the window ended. Do not leave anchor_end before today.`,
-    `Absorb clarify/pending, write chain + nodes, archive pool.`,
-    `Archive means appending processed lines to memories/pool/archived.jsonl and removing them from pending.jsonl. Move absorbed clarify files from clarify/pending/ to clarify/history/. Saying so in the reply is not enough.`,
-    `write and edit cannot delete a file. After the history copy exists, use bash to mv or rm the pending original. Leaving both copies is not done.`,
     `Do NOT create or edit any files under memories/clarify/asking/. Asking generation is a separate program-orchestrated session.`,
-  ].join("\n\n");
-}
-
-function promptDistillContinue(today: string, gaps: DistillGap[]): string {
-  const lines = gaps.map((gap) => {
-    if (gap.kind === "pool") return `- pool line still not archived: ${gap.id}`;
-    if (gap.kind === "clarify") {
-      return `- clarify ${gap.id}.md must leave pending/ and sit in history/ with exactly one non-empty absorbed_at or dismissed_because`;
-    }
-    if (gap.kind === "week" && gap.open) {
-      return `- open week file missing, older than its day files, or missing frontmatter open: true: ${gap.weekId} (days ${gap.days.join(", ")})`;
-    }
-    if (gap.kind === "week") {
-      return `- week file missing, older than its day files, or still marked open: true: ${gap.weekId} (days ${gap.days.join(", ")}; this week is closed)`;
-    }
-    if (gap.kind === "month") {
-      return `- month file missing or older than the day/week files: ${gap.monthId} (days ${gap.days.join(", ")}; this month is closed). Write it after the week file.`;
-    }
-    if (gap.kind === "year") {
-      return `- year file missing or older than the day/week/month files: ${gap.yearId} (days ${gap.days.join(", ")}; this year is closed). Write it after the month file.`;
-    }
-    return `- future-sight item still has anchor_end before today: ${gap.id}. Rewrite it so the end is today or later, or remove it after writing the day sentence.`;
-  });
-  return [
-    `You stopped before engram-distill finished. Continue in this same session.`,
-    `Local today is ${today}. Do not treat an event timestamp as today.`,
-    `These artifacts are still missing on disk. Write them, then stop:`,
-    ...lines,
-    `Do not rewrite chain files that are already correct. Finish the missing archive, clarify moves, and closed week, month, and year files. Write a month file after its week files, and a year file after its month files.`,
-    `write and edit cannot delete a file. Use bash mv or rm so each listed clarify id is gone from clarify/pending/.`,
-    `Do NOT create or edit any files under memories/clarify/asking/.`,
   ].join("\n\n");
 }
 
@@ -227,13 +182,15 @@ async function openPiSession(opts: {
     settingsManager.applyOverrides({ retry: { enabled: true, maxRetries: 2 } });
   }
 
+  const thinkingLevel = explicit?.thinkingLevel ?? "high";
+  opts.onLog(`${opts.label} thinking ${thinkingLevel}`);
+
   const { session, modelFallbackMessage } = await createAgentSession({
     cwd: repoRoot,
     agentDir,
     tools: [...opts.tools],
-    ...(explicit?.model
-      ? { model: explicit.model, thinkingLevel: explicit.thinkingLevel ?? "low" }
-      : {}),
+    ...(explicit?.model ? { model: explicit.model } : {}),
+    thinkingLevel,
     modelRuntime,
     resourceLoader: loader,
     sessionManager: SessionManager.inMemory(),
@@ -275,36 +232,14 @@ async function runOnePiSession(opts: {
   }
 }
 
-/**
- * Session A stays open after the first stop. One continuation lists missing
- * week / clarify / pool artifacts. Still missing → throw (caller skips generate).
- */
+/** Session A is one prompt. The skill owns finishing chain, nodes, and archive. */
 async function runDistillSession(onLog: (line: string) => void, today: string): Promise<string> {
-  const memories = memoriesDir();
-  const before = await snapshotDistill(memories);
-  const session = await openPiSession({
+  return runOnePiSession({
     tools: DISTILL_TOOLS,
+    prompt: promptDistillOnly(today),
     onLog,
     label: "distill",
   });
-  try {
-    let text = await promptSession(session, promptDistillOnly(today));
-    let gaps = await distillGaps(memories, before, today);
-    onLog(`distill gaps: ${formatDistillGaps(gaps)}`);
-    if (gaps.length > 0) {
-      onLog("distill continue… (same session A)");
-      const more = await promptSession(session, promptDistillContinue(today, gaps));
-      text = `${text}\n\n${more}`;
-      gaps = await distillGaps(memories, before, today);
-      onLog(`distill gaps after continue: ${formatDistillGaps(gaps)}`);
-    }
-    if (gaps.length > 0) {
-      throw new Error(`distill incomplete after continue: ${formatDistillGaps(gaps)}`);
-    }
-    return text;
-  } finally {
-    session.dispose();
-  }
 }
 
 async function countAskingFiles(): Promise<number> {

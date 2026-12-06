@@ -101,7 +101,7 @@ Chain prose: `engram-distill` and [`docs/data-spec.md`](docs/data-spec.md) (åˆ†é
 - Mechanical writes: `POST /events`, `POST /attachments`, clarify submit / delete / aside.
 - 202 dispatch: `POST /distill` and `POST /ask`.
 
-No in-process cron. A system crontab may `POST /distill`. Pi model for the server SDK: `ENGRAM_PI_MODEL` / `PI_MODEL`, then `workspace.yaml` `pi_model`. If neither is set, the session uses the Pi agent default (`~/.pi/agent/settings.json`). An explicit value does not change the interactive `pi` CLI.
+No in-process cron. A system crontab may `POST /distill`. Pi model for the server SDK: `ENGRAM_PI_MODEL` / `PI_MODEL`, then `workspace.yaml` `pi_model`. If neither is set, the session uses the Pi agent default (`~/.pi/agent/settings.json`). An explicit value does not change the interactive `pi` CLI. Server sessions pass `thinkingLevel` `high` unless the explicit model string resolves a level.
 
 UI hashes: `#/events` `#/seek` `#/clarify` `#/memory`.
 
