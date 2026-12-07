@@ -29,17 +29,21 @@ Vault＝`{store}/memories/`。釐清目錄：`memories/clarify/{asking,pending,h
 
 3. 讀 `memories/pool/pending.jsonl`。若 pool 與 clarify pending 皆空：跳到步驟 7，做完未來視後停止，不要 archive。若剛消化過釐清，回報時仍列出已吸收的 id。
 
-4. 讀 [`chain-prose.md`](chain-prose.md)。依事件 `ts` 的當地日期寫 day，路徑 `memories/chain/days/YYYY-MM/YYYY-MM-DD.md`。本批碰到的每一天都要寫。寫完 day 後立刻做步驟 5，不要先寫 nodes，不要先 archive，不要先回覆。
+4. 讀 [`chain-prose.md`](chain-prose.md)。碰到的每一天都寫 day，路徑 `memories/chain/days/YYYY-MM/YYYY-MM-DD.md`。一天來自兩處：事件 `ts` 的當地日期，以及使用者寫明要補的 `YYYY-MM-DD`（常在 `raw` 第一行）。`ts` 是送出時間。寫明的日期是要補的那一天，不當成今天。例：今天 12 月 7 日、`ts` 也是 12 月 7 日、正文第一行是 `2026-12-06`，要寫 12 月 6 日。寫完 day 後立刻做步驟 5，不要先寫 nodes，不要先 archive，不要先回覆。
    - 讀事件 `attachments[].relationship`（無則當「本則附圖」）。與 day 相關則插入同一精確 `![[_attachments/uploads/{日}/{檔}]]`。禁止寫 `![](/api/attachments/file?path=…)` 等 HTTP URL。禁止發明 path。不要當自己看得見像素。
 
-5. 緊接著寫 week，然後 month，然後 year。不要靠「有沒有月度意義」。
+5. 寫 week 之前先跑（今天用 prompt 給的當地日期）：
+
+   `bun run .agents/skills/engram-distill/scripts/open-chain.ts --store "{store}" --today YYYY-MM-DD`
+
+   Prompt 若已附上同樣的三段清單，用那份，不要再跑。列出的 id 必須整份收成，即使本批事件日期不在該段。進行中的週、月、年不要因為出現在別段就收成。Server distill 在 session 前會刪掉這些檔的 `open: true`，不改正文。直接跑 skill 時，收成後自己刪掉 `open`。然後寫 week、month、year。不要靠「有沒有月度意義」。
 
 | 層 | 寫的條件（滿足任一即可） | 不要寫 |
 |----|--------------------------|--------|
-| day | pending 碰到的每一天 | |
-| week | 未結束的當週：本批日期落在該週就寫同路徑短稿，frontmatter `open: true`，第一個標題仍是 `##` 題材。已結束（今天晚於該週日）：整份收成並刪掉 `open`。使用者這次明說要週記：整份取代；週尚未結束則保留 `open: true` | 另開第二個檔名；把短稿 append 在檔尾 |
-| month | 該月已結束（今天的 `YYYY-MM` 晚於該月）；或明說要月記。讀檔時跳過 `open: true` 的週稿，那些日子改讀 day | 當月尚未過完，且沒人點名；把進行中週稿當月記來源 |
-| year | 該年已結束（今年晚於該年）；或明說要年記。優先月記，不讀進行中週稿 | 今年尚未過完，且沒人點名 |
+| day | `ts` 的當地日期，以及使用者寫明要補的 `YYYY-MM-DD` | 把正文日期當成今天；只寫 `ts` 而漏掉寫明的日期 |
+| week | 未結束的當週：本批日期落在該週就寫同路徑短稿，frontmatter `open: true`，第一個標題仍是 `##` 題材。本輪寫了已結束週裡的日檔，或 `open-chain.ts` 的 week 段列出該 id：整份收成並刪掉 `open`。使用者這次明說要週記：整份取代；週尚未結束則保留 `open: true` | 另開第二個檔名；把短稿 append 在檔尾；略過腳本 week 段列出的 id；寫了已結束週的日檔卻不重寫該週 |
+| month | 本輪寫了已結束月份裡的日檔，或重寫了與該月重疊的已結束週記；或明說要月記；或 `open-chain.ts` 的 month 段列出該 id。讀檔時跳過 `open: true` 的週稿，那些日子改讀 day。列出的月檔收成後刪掉 `open` | 當月尚未過完，且沒人點名，且腳本 month 段沒有該 id，且本輪沒寫到該月已結束的日子；把進行中週稿當月記來源 |
+| year | 本輪寫了已結束年份裡的日檔，或重寫了該年已結束的月記；或明說要年記；或 `open-chain.ts` 的 year 段列出該 id。優先月記，不讀進行中週稿。列出的年檔收成後刪掉 `open` | 今年尚未過完，且沒人點名，且腳本 year 段沒有該 id，且本輪沒寫到該年已結束的日子 |
 
    - 週記 id＝`YYYY-Www-MMDD`（`MMDD`＝該週週一）。檔在 `memories/chain/weeks/YYYY-MM/{id}.md`。資料夾是週一所在的 `YYYY-MM`。ISO 週是週一至週日。例：`2026-W30-0720` 表示週一 7/20。
    - 寫 week：讀該週週一到週日全部日檔，再整份取代。不是只看本批 pending。

@@ -7,6 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentRunner } from "../agent/runner.ts";
 import { memoriesDir, storeDir } from "../config/paths.ts";
+import { clearEndedOpenChain, formatEndedOpenChain } from "../../.agents/skills/engram-distill/scripts/open-chain.ts";
 import { expiredFutureSightIds } from "../future-sight/index.ts";
 import type { Job } from "../jobs/index.ts";
 import { readWorkspace, stampInTimezone } from "../vault/index.ts";
@@ -88,12 +89,13 @@ function promptAsk(job: Job): string {
 }
 
 /** Session A — distill only; never write asking. */
-function promptDistillOnly(today: string): string {
+function promptDistillOnly(today: string, endedOpen: string): string {
   const store = storeDir;
   return [
     `Follow the skill engram-distill.`,
     `Memory store directory (absolute): ${store}`,
-    `Local today is ${today} (workspace timezone). Do not treat an event timestamp or a date inside the note as today.`,
+    `Local today is ${today} (workspace timezone). Do not treat an event timestamp or a date inside the note as today. A YYYY-MM-DD the user wrote as the day to record is a day file to write, in addition to the timestamp's local date. Writing a day in an ended week, month, or year means rewrite that block.`,
+    `Ended blocks that still say open: true (already determined):\n${endedOpen}\nRewrite every listed id. none under a heading means that level has nothing to close. After this session the program removes a leftover open flag. It does not rewrite the prose.`,
     `Do NOT create or edit any files under memories/clarify/asking/. Asking generation is a separate program-orchestrated session.`,
   ].join("\n\n");
 }
@@ -138,6 +140,8 @@ export async function runDistillOrchestrated(
   );
 
   const todayForGate = stampInTimezone((await readWorkspace()).timezone).ts.slice(0, 10);
+  const endedOpen = formatEndedOpenChain(await clearEndedOpenChain(memoriesRoot, todayForGate));
+  onLog(`distill ended open blocks:\n${endedOpen}`);
   const expiredFuture = await expiredFutureSightIds(memoriesRoot, todayForGate);
   if (before.total === 0 && expiredFuture.length === 0) {
     onLog("distill early-exit: nothing to distill; skip clarify-generate");
@@ -151,7 +155,7 @@ export async function runDistillOrchestrated(
   onLog(`distill… (session A: engram-distill; today=${today})`);
   const distillText = await runner.run({
     kind: "distill",
-    prompt: promptDistillOnly(today),
+    prompt: promptDistillOnly(today, endedOpen),
     onLog,
   });
 
