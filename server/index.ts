@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { failStuckRunning, listJobs, loadJob, newJobId, saveJob, type Job, type JobKind } from "./jobs/index.ts";
 import { agentSetting } from "./agent/select.ts";
-import { runSkillJob } from "./worker/run.ts";
+import { runPipelineJob } from "./worker/run.ts";
 import { missingDaysInSpan, poolLocalDates } from "./worker/missing-days.ts";
 import { isValidWeekId } from "./chain/time.ts";
 import { countFutureSightAnchors, readFutureSightSettings, sweepFutureSight } from "./future-sight/index.ts";
@@ -95,7 +95,7 @@ async function pump() {
           const zone = (await readWorkspace()).timezone;
           poolDates = poolLocalDates(lines, zone);
         }
-        const result = await runSkillJob(job, (line) => {
+        const result = await runPipelineJob(job, (line) => {
           job.log.push(line);
           console.log(`[job ${job.id}] ${line}`);
           // Persist mid-run so GET /jobs/:id shows progress (was only saved at end).
@@ -112,8 +112,8 @@ async function pump() {
         job.log.push("completed");
         console.log(`[job ${job.id}] completed`);
         await saveJob(job);
-        if (job.kind === "distill") {
-          const git = await commitStore(storeDir, { op: "distill", id: job.id });
+        if (job.kind === "distill" || job.kind === "ingest") {
+          const git = await commitStore(storeDir, { op: job.kind, id: job.id });
           if (git.warn) {
             job.log.push(git.warn);
             await saveJob(job);
@@ -412,6 +412,14 @@ const server = Bun.serve({
       }
       const job = await enqueue("distill", {});
       console.log(`[distill] accepted ${job.id}`);
+      return json({ job_id: job.id, status: job.status }, 202);
+    }
+
+    if (req.method === "POST" && pathname === "/ingest") {
+      const body = (await req.json().catch(() => null)) as { raw?: string } | null;
+      const raw = body?.raw?.trim() ?? "";
+      if (!raw) return json({ error: "missing_raw" }, 400);
+      const job = await enqueue("ingest", { raw });
       return json({ job_id: job.id, status: job.status }, 202);
     }
 

@@ -1,4 +1,5 @@
 # Server job files are runtime, not demo memory.
 jobs/*.json
+jobs/debug.log
 .env
 **/.env

@@ -1,66 +1,95 @@
-# 控制面調度（orchestration）
+# Control-plane orchestration
 
-← [`AGENTS.md`](../../AGENTS.md) 警世原則 · 0.3.0 細節：[`docs/roadmap/0.3.0/docs/how.md`](../roadmap/0.3.0/docs/how.md)、[`reasoning.md`](../roadmap/0.3.0/docs/reasoning.md)
+← [`AGENTS.md`](../../AGENTS.md) · current version contract: [`docs/roadmap/0.14.0/INDEX.md`](../roadmap/0.14.0/INDEX.md)
 
-## 一句話
+## Sentence
 
-**調度寫死在 program，把判斷還給 skill**——而且調度本身必須有 WHY 文件，不能只有程式。  
-`POST /distill`：**兩次獨立 agent session**（不是同一 prompt 寫「Phase 1 then Phase 2」）；skill 只負責判斷「怎麼寫／問什麼」。哪一家 runner 由 `ENGRAM_AGENT` 決定（未設為 `pi`）。
+The program owns the pipeline. The model returns markdown or JSON. Distill then clarify-generate stay two model calls. `ENGRAM_AGENT` chooses Pi or Grok (unset means `pi`). Both runners pass no tools. Each model call is a session that stays open until the reply passes the format check.
 
-## 為什麼控制面要寫死在 program
+## Why these steps stay in the program
 
-| 寫在 program 的 | 為什麼不能丟給 skill |
-|-----------------|----------------------|
-| HTTP → job／202、單 worker、鎖 | 要可重試、可觀測、避免雙開 Pi 互踩 vault |
-| distill **之後**是否跑 clarify-generate | 有 work 才生題；交給模型「記得跑第二階段」會漏（實測：單 session 兩 phase prompt 常在 distill 後停）。題數由 skill 決定，0–5，5 是上限 |
-| **兩次** agent session | 乾淨 context，避免 distill 寫完就停。`pi` 用 `createAgentSession`；`grok` 用 Cursor SDK 的一次 `Agent.prompt` |
-| 空庫早退 → **跳過** generate | 機械：開始前 pool 列數加 clarify pending 為 0，且沒有 `anchor_end` 早於今天的未來視條目，則不跑 Session A。只有過期未來視時仍跑 Session A，但不跑 Session B |
-| 新建 asking ＞ 5，或 0 題且回覆為空白 → job **failed** | 上限與「跳過要留一句」是機械計數；0 題且有一句原因是成功，不是失敗 |
-| 讀／搬／校驗 path、MIME、對稱 attachments | 確定性 I／O，不需要語意 |
+| Program step | Why the model must not own it |
+|--------------|-------------------------------|
+| HTTP → job / 202, one worker | Retry, logs, and no two writers on one vault |
+| Snapshot pending lines and clarify files | Later arrivals belong to the next distill |
+| Day-assign reply checks, ISO weeks, `open` flags, `node-create` ids, expired future-sight ids | The model names the day; the program validates ids and writes paths |
+| Write, move, archive, disk check | A stop must not count as success |
+| Whether to run clarify-generate | Session B runs only after Session A started with pool or clarify work |
+| Asking quota 0–5 | Count is mechanical; question text stays in the model reply |
+| Duplicate clarify questions | Exact trim equality against asking and pending is mechanical |
+| Ask file selection and node match | Several hits list ids and skip the model |
+| Ingest ids and append | The model splits events; the program assigns ids |
 
-Skill 仍負責：**怎麼寫** chain／nodes、**問什麼**釐清題、文體與取捨。
+The model still decides which day a pool event belongs to, diary sentences, node prose, absorb versus dismiss, future-sight outcome, clarify questions, ask answers, and ingest splits.
 
-## 現行管線：`POST /distill`
+Day writes rewrite every legal create token and append any missing legal attachment embed.
+
+Chain markdown parse drops text before the first `##`, including a heading glued to the same line. A reply with no `##` still fails. Day and rollup prompts end with the chain reply rule.
+
+When a reply fails the format check for that call, the program sends the format error back in the same session and waits for another reply. It repeats until the reply passes. The format check is JSON parse, chain `##`, node `#`, or a non-empty ask answer. The job log records `reply format rejected` and does not include the reply prose.
+
+Clarify-generate drops exact duplicate questions.
+
+Chain writes rewrite first-mention wikilinks for unique known node names.
+
+Chain and node writes normalize a valid HTTP attachment URL.
+
+Ask prepends a fixed sentence when the current week file has `open: true`.
+
+Distill deletes an eligible empty node after the nodes call.
+
+Distill fails the job when a this-run node shares an exact identity string with another live node.
+
+## `POST /distill`
 
 ```
 POST /distill
-  → 若已有 queued/running distill → 409 distill_already_active
-  → 202 + job（queued）
-  → worker：
-       計算 work = pending.jsonl 非空行數 + clarify/pending/*.md（不含 .gitkeep）
-       若 pool＋clarify pending 為 0，且沒有 anchor_end 早於今天的未來視條目 → early-exit，跳過 generate，job completed
-       若只有過期未來視 → Session A，成功後跳過 Session B
-       Session A（新 agent session）：engram-distill only
-         · prompt 帶入當地今天（workspace timezone）
-         · Pi：thinkingLevel high（模型字串自帶等級時用該等級）
-         · Grok：不傳 thinking 參數，log 為 thinking sdk-default
-         · 吸收 clarify/pending · 寫 chain／nodes · archive pool
-         · 禁止寫 clarify/asking
-         · 一輪 prompt。停筆後不核對缺檔，也不在同一 session 再 prompt
-       Session B（新 agent session）：engram-clarify-generate only
-         · 新建 asking 檔 0–5（計本輪新增，不是郵箱總數）。沒有第二輪 retry
-         · 0 且回覆 trim 後非空 → job 成功，`output.clarify_skip_reason` 為該回覆
-         · 1–5 → job 成功，不寫 `clarify_skip_reason`
-         · 超過 5，或 0 且回覆為空白 → job failed
-  → 中途 progress：console.log + saveJob（UI／GET /jobs/:id 可見 distill…／clarify-generate…）
+  → 409 if a distill job is already queued or running
+  → 202 + job
+  → worker:
+       snapshot pending.jsonl and clarify/pending/
+       compute expired future-sight ids and endedOpenChain
+       if snapshot empty, no expired future-sight, and endedOpenChain empty → early exit, zero model calls
+       if snapshot empty and endedOpenChain non-empty → rewrite those week/month/year files, disk check, skip Session B
+       if snapshot empty and future-sight expired → future-sight calls, required rollups, disk check, skip nodes, archive, and Session B
+       otherwise Session A stages:
+         clarify absorb/dismiss
+         pool day assign
+         pool day writes
+         future-sight
+         week, then month, then year
+         node-create skeletons, then one nodes call
+         archive snapshot pool lines
+         disk check (failure fails the job; Session B does not run)
+       Session B: one clarify-generate call
+         drop exact duplicate questions already in asking or pending, and later repeats in the same reply
+         0 questions in the reply need a non-empty skip_reason → output.clarify_skip_reason
+         1–5 questions in the reply that the drop reduces to 0 → output.clarify_skip_reason `duplicate questions already asking or pending`; no model skip_reason required
+         1–5 questions remain after the drop → write those asking files
+         more than 5, or 0 in the reply with a blank reason → job failed
 ```
 
-實作錨點：`server/worker/run.ts`（`runDistillOrchestrated`，兩次 session）、`server/agent/pi.ts`、`server/agent/grok.ts`、`server/index.ts`（mutex、progress）。  
-契約：兩次獨立 session 仍來自 0.3.0。題數與跳過句以 [`docs/roadmap/0.9.0/INDEX.md`](../roadmap/0.9.0/INDEX.md) 為準。0.3.0 已定案 #5 的下限與 retry 不再適用。上限是 5。
+Anchors: `server/pipeline/distill.ts`, `server/pipeline/distill-clarify.ts`, `server/pipeline/distill-assign.ts`, `server/pipeline/distill-day.ts`, `server/pipeline/distill-future.ts`, `server/pipeline/distill-rollup.ts`, `server/pipeline/distill-nodes.ts`, `server/worker/run.ts`, `server/agent/pi.ts`, `server/agent/grok.ts`, `server/index.ts`.
 
-## 禁區
+## Other pipelines
 
-- Server **不**生成釐清題正文、**不**決定日記文體、**不**決定要不要開某個 node。
-- 不要把「分類表／規則引擎」搬進 TypeScript 代替 skill。
-- 不要只用 soft prompt「Phase 1 then Phase 2」指望模型自跑 generate（已證實不可靠）。
-- 不要在 server 判斷該問什麼；0 題是合法結果，只要 skill 留下一句原因。
+- `POST /ask` and `bun run ask`: program selects files; several node hits list ids; otherwise one answer call. When the current week file has `open: true`, the program prepends the open-week sentence.
+- `POST /ingest` and `bun run ingest`: one split call; program assigns ids and appends.
+- `bun run node`: merge is one markdown call plus rewrite-links; delete is rewrite-links only. Node writes keep aliases, and merge adds the from-id and from H1.
 
-## 何時改哪裡
+## What the program must not decide
 
-| 想改的行為 | 改 |
-|------------|-----|
-| 題目怎麼問、問什麼 | `.agents/skills/engram-clarify-generate` |
-| 日記／node 怎麼寫 | `.agents/skills/engram-distill` |
-| 是否兩 session、配額、早退、retry／fail | `server/worker/run.ts`、`server/future-sight/index.ts`＋本檔 |
-| 哪一家 runner、模型 id、工具 | `server/agent/pi.ts` 或 `server/agent/grok.ts` |
-| 機械 HTTP 形狀 | `docs/api.md`＋server 路由 |
+- Which day a pool event belongs to, diary style, whether a fact is worth a node, and what clarify question to ask
+- A TypeScript prose grader
+- Dream staging, approve/discard, or a second chain file
+
+## Where to change behavior
+
+| Behavior | Change |
+|----------|--------|
+| Question wording | `.agents/skills/engram-clarify-generate/prompt.md` |
+| Diary / node prose | `.agents/skills/engram-distill/chain-prose.md`, `day.md`, `rollup.md`, `nodes.md` |
+| Pool day assignment | `.agents/skills/engram-distill/assign.md` |
+| Stage order, quota, disk check | `server/pipeline/distill.ts`, `server/pipeline/distill-clarify.ts`, `server/pipeline/distill-assign.ts`, `server/pipeline/distill-day.ts`, `server/pipeline/distill-future.ts`, `server/pipeline/distill-rollup.ts`, `server/pipeline/distill-nodes.ts`, `server/worker/run.ts`, this file |
+| Runner flags | `server/agent/pi.ts` or `server/agent/grok.ts` |
+| HTTP shape | `docs/api.md` and `server/index.ts` |

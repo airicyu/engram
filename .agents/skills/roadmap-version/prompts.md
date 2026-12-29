@@ -20,7 +20,7 @@
 6. INDEX 標的上一版 INDEX、相關 backlog（構想，不是本版契約）
 7. INDEX 錨點程式與 docs/data-spec.md、docs/api.md：抽樣現碼／契約是否與提案衝突（現碼未實作本版 ≠ 設計 HIGH）
 
-產品硬契約（違反＝HIGH）：skills 寫 live memories；server 不做寫作規則引擎；無 dream staging／approve／report UI；無 setup wizard。
+產品硬契約（違反＝HIGH）：程式寫 vault；模型回正文且無 vault 工具；無 dream staging／approve／report UI；無 setup wizard。程式管線允許。TypeScript 日記文體評分器不允許。
 
 任務：寫或更新「同一份」docs/roadmap/<VER>/docs/design-review.md。
 若檔已存在：累加本輪，保留歷史題旨；穩定 ID 勿重編號；核對上輪標關閉的項是否真寫進 INDEX／HOW／HANDOFF。
@@ -28,7 +28,7 @@
 禁止：改 INDEX、HOW、reasoning、HANDOFF、程式；把本審查檔當已定案；git commit；發明產品語意；貼真人記憶正文。
 
 Findings 分級：
-- HIGH：違反已定案／驗收、契約自相矛盾、主路徑不可用、與非目標／既有硬契約不可調和（例：把 distill 寫成 server 管線、搬 approve、空讀用 404、臆造未定 API）
+- HIGH：違反已定案／驗收、契約自相矛盾、主路徑不可用、與非目標／既有硬契約不可調和（例：模型寫 vault、搬 approve、TypeScript 日記文體評分器、空讀用 404、臆造未定 API）
 - MEDIUM：文件／測試／skill 漏網、次要路徑不一致（預設應修）
 - LOW：字串、命名、文件一句
 

@@ -4,11 +4,11 @@ import {
   grokModelId,
   grokModelParams,
   cursorApiKey,
-  runGrokTurn,
-  setGrokPromptForTests,
+  openGrokSession,
+  setGrokCreateForTests,
 } from "./grok.ts";
 import { agentSetting, selectAgent } from "./select.ts";
-import { toolsFor, choosePiThinking } from "./pi.ts";
+import { PI_SESSION_FLAGS, choosePiThinking } from "./pi.ts";
 
 test("pi thinking env is optional and overrides the resolved level", () => {
   expect(choosePiThinking(undefined, "low")).toBe("low");
@@ -17,11 +17,11 @@ test("pi thinking env is optional and overrides the resolved level", () => {
   expect(() => choosePiThinking("turbo", "high")).toThrow(/ENGRAM_PI_THINKING turbo/);
 });
 
-test("tools follow the session kind", () => {
-  expect(toolsFor("ask")).toEqual(["read", "grep", "find", "ls"]);
-  expect(toolsFor("ingest")).toEqual(["read", "grep", "find", "ls", "edit", "write"]);
-  expect(toolsFor("clarify-generate")).toEqual(toolsFor("ingest"));
-  expect(toolsFor("distill")).toEqual([...toolsFor("ingest"), "bash"]);
+test("pi sessions pass no tools, no skills, and no context files", () => {
+  expect(PI_SESSION_FLAGS.noTools).toBe("all");
+  expect(PI_SESSION_FLAGS.tools).toEqual([]);
+  expect(PI_SESSION_FLAGS.noSkills).toBe(true);
+  expect(PI_SESSION_FLAGS.noContextFiles).toBe(true);
 });
 
 test("ENGRAM_AGENT selects a runner or fails with the bad value", () => {
@@ -30,7 +30,7 @@ test("ENGRAM_AGENT selects a runner or fails with the bad value", () => {
     delete process.env.ENGRAM_AGENT;
     process.env.ENGRAM_AGENT = "pi";
     expect(agentSetting()).toBe("pi");
-    expect(selectAgent().run).toBeTypeOf("function");
+    expect(selectAgent().open).toBeTypeOf("function");
     process.env.ENGRAM_AGENT = "grok";
     expect(agentSetting()).toBe("grok");
     process.env.ENGRAM_AGENT = "nope";
@@ -63,41 +63,60 @@ test("grok omits apiKey when CURSOR_API_KEY is unset", async () => {
   const prev = process.env.CURSOR_API_KEY;
   delete process.env.CURSOR_API_KEY;
   let apiKey: string | undefined = "set";
-  setGrokPromptForTests(async (input) => {
+  setGrokCreateForTests(async (input) => {
     apiKey = input.apiKey;
-    return { status: "finished", result: "ok" };
+    return {
+      async send() {
+        return { status: "finished", result: "ok" };
+      },
+      close() {},
+    };
   });
   try {
     expect(cursorApiKey()).toBeUndefined();
-    await runGrokTurn({ kind: "ask", prompt: "hi", onLog: () => {} }, null);
+    const session = await openGrokSession({ kind: "ask", onLog: () => {} }, null);
+    await session.send("hi");
+    await session.close();
     expect(apiKey).toBeUndefined();
   } finally {
-    setGrokPromptForTests(null);
+    setGrokCreateForTests(null);
     if (prev === undefined) delete process.env.CURSOR_API_KEY;
     else process.env.CURSOR_API_KEY = prev;
   }
 });
 
-test("grok passes project settings, repo cwd, and auto when the model is unset", async () => {
+test("grok passes empty tools, empty setting sources, repo cwd, and auto when the model is unset", async () => {
   const prevKey = process.env.CURSOR_API_KEY;
   const prevModel = process.env.ENGRAM_GROK_MODEL;
   process.env.CURSOR_API_KEY = "cursor_test_key";
   delete process.env.ENGRAM_GROK_MODEL;
-  let seen: { cwd?: string; settingSources?: readonly string[]; modelId?: string; apiKey?: string } = {};
-  setGrokPromptForTests(async (input) => {
+  let seen: {
+    cwd?: string;
+    settingSources?: readonly string[];
+    tools?: readonly string[];
+    modelId?: string;
+    apiKey?: string;
+  } = {};
+  setGrokCreateForTests(async (input) => {
     seen = input;
-    return { status: "error", error: { message: "stopped in test" } };
+    return {
+      async send() {
+        return { status: "error", error: { message: "stopped in test" } };
+      },
+      close() {},
+    };
   });
   try {
-    await expect(
-      runGrokTurn({ kind: "ask", prompt: "hi", onLog: () => {} }, null),
-    ).rejects.toThrow(/grok error: stopped in test/);
+    const session = await openGrokSession({ kind: "ask", onLog: () => {} }, null);
+    await expect(session.send("hi")).rejects.toThrow(/grok error: stopped in test/);
+    await session.close();
     expect(seen.apiKey).toBe("cursor_test_key");
     expect(seen.cwd).toBe(repoRoot);
-    expect(seen.settingSources).toEqual(["project"]);
+    expect(seen.settingSources).toEqual([]);
+    expect(seen.tools).toEqual([]);
     expect(seen.modelId).toBe("auto");
   } finally {
-    setGrokPromptForTests(null);
+    setGrokCreateForTests(null);
     if (prevKey === undefined) delete process.env.CURSOR_API_KEY;
     else process.env.CURSOR_API_KEY = prevKey;
     if (prevModel === undefined) delete process.env.ENGRAM_GROK_MODEL;

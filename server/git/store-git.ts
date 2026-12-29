@@ -15,6 +15,7 @@ export type StoreGitOp =
   | { op: "clarify-dismiss"; id: string }
   | { op: "clarify-aside"; id: string }
   | { op: "distill"; id: string }
+  | { op: "ingest"; id: string }
   | { op: "reset" }
   | { op: "future-sight" };
 
@@ -106,6 +107,8 @@ function formatCommitMessage(payload: StoreGitOp): string {
       return `engram: clarify-aside ${payload.id}`;
     case "distill":
       return `engram: distill ${payload.id}`;
+    case "ingest":
+      return `engram: ingest ${payload.id}`;
     case "reset":
       return "engram: reset";
     case "future-sight":

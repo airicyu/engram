@@ -1,12 +1,12 @@
 /**
- * One local Cursor SDK prompt per Engram skill turn.
- * Model id and CURSOR_API_KEY stay here. Tools are not filtered.
+ * One local Cursor SDK agent with no tools and no project skill pack.
+ * The session stays open for follow-up prompts. Model id and CURSOR_API_KEY stay here.
  */
 
 import { Agent, type ModelParameterValue, type RunResult } from "@cursor/sdk";
 import { readSetting, repoRoot } from "../config/paths.ts";
 import { readWorkspace } from "../vault/index.ts";
-import type { AgentRunner } from "./runner.ts";
+import type { AgentRunner, AgentSession } from "./runner.ts";
 
 export function grokModelId(explicit: string | null): string {
   return explicit ?? "auto";
@@ -42,30 +42,45 @@ export function cursorApiKey(env: NodeJS.ProcessEnv = process.env): string | und
   return key || undefined;
 }
 
-export type GrokPromptInput = {
+export type GrokCreateInput = {
   apiKey?: string;
   modelId: string;
   params: ModelParameterValue[];
   cwd: string;
-  settingSources: readonly ["project"];
-  prompt: string;
+  settingSources: readonly [];
+  tools: readonly [];
 };
 
-export type GrokPromptFn = (input: GrokPromptInput) => Promise<Pick<RunResult, "status" | "result" | "error">>;
+export type GrokAgentHandle = {
+  send(prompt: string): Promise<Pick<RunResult, "status" | "result" | "error">>;
+  close(): void | Promise<void>;
+};
 
-async function defaultGrokPrompt(input: GrokPromptInput): Promise<RunResult> {
-  return Agent.prompt(input.prompt, {
+export type GrokCreateFn = (input: GrokCreateInput) => Promise<GrokAgentHandle>;
+
+async function defaultGrokCreate(input: GrokCreateInput): Promise<GrokAgentHandle> {
+  const agent = await Agent.create({
     ...(input.apiKey ? { apiKey: input.apiKey } : {}),
     model: input.params.length ? { id: input.modelId, params: input.params } : { id: input.modelId },
-    local: { cwd: input.cwd, settingSources: ["project"] },
+    tools: [],
+    local: { cwd: input.cwd, settingSources: [] },
   });
+  return {
+    async send(prompt) {
+      const run = await agent.send(prompt);
+      return run.wait();
+    },
+    close() {
+      agent.close();
+    },
+  };
 }
 
-let grokPrompt: GrokPromptFn = defaultGrokPrompt;
+let grokCreate: GrokCreateFn = defaultGrokCreate;
 
-/** Tests inject a prompt function so the suite never calls the network. */
-export function setGrokPromptForTests(fn: GrokPromptFn | null) {
-  grokPrompt = fn ?? defaultGrokPrompt;
+/** Tests inject a create function so the suite never calls the network. */
+export function setGrokCreateForTests(fn: GrokCreateFn | null) {
+  grokCreate = fn ?? defaultGrokCreate;
 }
 
 function replyFrom(result: Pick<RunResult, "status" | "result" | "error">): string {
@@ -78,10 +93,14 @@ function replyFrom(result: Pick<RunResult, "status" | "result" | "error">): stri
   return text;
 }
 
-export async function runGrokTurn(
-  turn: { kind: string; prompt: string; onLog: (line: string) => void },
+function logReplySize(kind: string, text: string, onLog: (line: string) => void): void {
+  onLog(`${kind} reply chars=${text.trim().length}`);
+}
+
+export async function openGrokSession(
+  turn: { kind: string; onLog: (line: string) => void },
   grokModel: string | null,
-): Promise<string> {
+): Promise<AgentSession> {
   const apiKey = cursorApiKey();
   const modelId = grokModelId(grokModel);
   const params = grokModelParamsFromEnv();
@@ -90,19 +109,29 @@ export async function runGrokTurn(
     turn.onLog(`${turn.kind} model params ${params.map((p) => `${p.id}=${p.value}`).join(" ")}`);
   }
   turn.onLog(`${turn.kind} thinking sdk-default`);
-  const result = await grokPrompt({
+  const agent = await grokCreate({
     apiKey,
     modelId,
     params,
     cwd: repoRoot,
-    settingSources: ["project"],
-    prompt: turn.prompt,
+    settingSources: [],
+    tools: [],
   });
-  return replyFrom(result);
+  return {
+    async send(prompt) {
+      const result = await agent.send(prompt);
+      const text = replyFrom(result);
+      logReplySize(turn.kind, text, turn.onLog);
+      return text;
+    },
+    async close() {
+      await agent.close();
+    },
+  };
 }
 
 export const grokRunner: AgentRunner = {
-  async run(turn) {
-    return runGrokTurn(turn, (await readWorkspace()).grok_model);
+  async open(opts) {
+    return openGrokSession(opts, (await readWorkspace()).grok_model);
   },
 };

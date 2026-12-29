@@ -107,7 +107,9 @@ describe("UI refresh smoke (i18n / compose / tabs / locale)", () => {
     expect(i18n).toContain("Capture goes to the pending pool");
     expect(i18n).toContain("發帖");
     expect(i18n).toContain("近期輸入內容");
-    expect(i18n).toContain("沉澱入夢");
+    expect(i18n).toContain('"events.tab_consolidate": "沉澱"');
+    expect(i18n).toContain('"distill.title": "沉澱"');
+    expect(i18n).not.toContain("沉澱入夢");
     expect(js).not.toContain("記入 pool");
     expect(js).not.toContain("dream_reports");
     expect(js).not.toContain("approve");
@@ -151,6 +153,23 @@ describe("UI refresh smoke (i18n / compose / tabs / locale)", () => {
     expect(i18n).toContain("口語提問");
     expect(i18n).toContain("seek.mode_ask");
     expect(js).toContain("setLocale");
+  });
+
+  test("ask, future-sight, and search leads match the program writer", () => {
+    expect(i18n).toContain("問題點名某個節點時才附上那一份主檔");
+    expect(i18n).toContain("includes one node file only when the question names that node");
+    expect(i18n).not.toContain("不讀節點檔");
+    expect(i18n).not.toContain("not node files");
+    expect(i18n).not.toContain("ask skill");
+    expect(i18n).toContain("此頁列出近端與長期錨點，不改寫它們");
+    expect(i18n).toContain("This page lists upcoming and long-term anchors and does not rewrite them");
+    expect(i18n).not.toContain("進入此頁會把過期項寫回待沉澱");
+    expect(i18n).not.toContain("opening this view writes expired items back to pending");
+    expect(i18n).toContain("即時讀檔，不派模型工作");
+    expect(i18n).toContain("read files only, no model job");
+    expect(i18n).not.toContain("不派 Pi");
+    expect(i18n).not.toContain("no Pi job");
+    expect(js).toContain('api("/events"');
   });
 
   test("memory pretty render + graph filter + fill layout", () => {

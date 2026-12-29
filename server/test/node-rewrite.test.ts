@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { rewriteNodeLinks } from "../../.agents/skills/engram-node/scripts/rewrite-links.ts";
+import { rewriteNodeLinks } from "../nodes/rewrite-links.ts";
 
 async function fixture() {
   const store = await mkdtemp(join(tmpdir(), "engram-node-"));
@@ -55,26 +55,23 @@ test("merge rewrites path and keeps label", async () => {
 test("0.7.0 skills state alias, empty shell, and ask match rules", async () => {
   const root = join(import.meta.dir, "../..");
   const nodeSkill = await readFile(join(root, ".agents/skills/engram-node/SKILL.md"), "utf8");
-  expect(nodeSkill).toContain("aliases");
-  expect(nodeSkill).toContain("rewrite-links.ts");
+  expect(nodeSkill).toContain("bun run node");
   expect(nodeSkill).not.toContain("merged_into");
-  const distill = await readFile(join(root, ".agents/skills/engram-distill/SKILL.md"), "utf8");
-  expect(distill).toContain("aliases");
-  expect(distill).toContain("node-create");
-  expect(distill).toContain("同一輪不得刪");
-  const ask = await readFile(join(root, ".agents/skills/engram-ask/SKILL.md"), "utf8");
-  expect(ask).toContain("唯一命中");
-  expect(ask).toContain("沒有對上的節點");
+  const merge = await readFile(join(root, ".agents/skills/engram-node/merge.md"), "utf8");
+  expect(merge).not.toContain("aliases");
+  const nodes = await readFile(join(root, ".agents/skills/engram-distill/nodes.md"), "utf8");
+  expect(nodes).toContain("alias");
+  expect(nodes).toContain("node-create");
+  const ask = await readFile(join(root, ".agents/skills/engram-ask/prompt.md"), "utf8");
+  expect(ask).toContain("no node matched");
 });
 
 test("0.10.0 distill replaces standing facts and current situation", async () => {
   const root = join(import.meta.dir, "../..");
-  const distill = await readFile(join(root, ".agents/skills/engram-distill/SKILL.md"), "utf8");
-  expect(distill).toContain("整段換掉");
-  expect(distill).toContain("一幅現在");
-  expect(distill).toContain("仍成立");
-  expect(distill).toContain("是誰或是什麼");
-  expect(distill).toContain("本輪沒有建立或更新的 node");
+  const nodes = await readFile(join(root, ".agents/skills/engram-distill/nodes.md"), "utf8");
+  expect(nodes).toContain("whole sections");
+  expect(nodes).toContain("one present picture");
+  expect(nodes).toContain("still-true");
   const spec = await readFile(join(root, "docs/data-spec.md"), "utf8");
   expect(spec).toContain("整段換掉");
   expect(spec).toContain("本輪沒寫的 node 不動");

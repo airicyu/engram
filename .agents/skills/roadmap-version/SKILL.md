@@ -90,7 +90,7 @@ disable-model-invocation: true
 **停止（提案不可行）** — 出現任一即停，**不要**為過關而扭曲產品句：
 
 - 審查寫明本版與非目標／既有契約不可調和，且無「只改文件、不改產品意圖」的修法
-- 主路徑必須把記憶寫作做成 server 引擎，或搬入 dream report／approve
+- 主路徑必須讓模型寫 vault，或搬入 dream report／approve
 - 主路徑必須依賴 INDEX 禁止的能力
 - 待拍板無法從已定案推出，繼續改文件只是猜
 - 連續多輪同一 HIGH 無進展，本質是產品未決

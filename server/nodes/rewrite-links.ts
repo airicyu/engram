@@ -1,3 +1,8 @@
+/**
+ * Rewrite node wikilinks after a named merge or delete.
+ * Merge keeps the display label. Delete unwraps the link to plain text.
+ */
+
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clearEndedOpenChain, endedOpenChain, formatEndedOpenChain, stripOpenFlag } from "../../.agents/skills/engram-distill/scripts/open-chain.ts";
+import { clearEndedOpenChain, endedOpenChain, formatEndedOpenChain, stripOpenFlag } from "../chain/open-chain.ts";
 import { readFile } from "node:fs/promises";
 
 test("ended open week, month, and year are listed", async () => {

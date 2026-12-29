@@ -57,6 +57,18 @@ export function parseCreateMentions(raw: string): CreateMention[] {
   return out;
 }
 
+/** Rewrite every legal create token to a P1 wikilink. Illegal ids stay unchanged. */
+export function rewriteCreateMentions(markdown: string): string {
+  CREATE_RE.lastIndex = 0;
+  return markdown.replace(CREATE_RE, (token, label: string, idRaw: string) => {
+    if (idRaw.trim() !== idRaw) return token;
+    const id = sanitizeMentionId(idRaw);
+    if (!id) return token;
+    const shown = label.trim() || id;
+    return `[[nodes/${id}/${id}|${shown}]]`;
+  });
+}
+
 /** Create-intent ids only (deduped, first-seen). */
 export function mentionCreateIds(raw: string): string[] {
   const seen = new Set<string>();

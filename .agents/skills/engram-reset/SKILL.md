@@ -33,13 +33,13 @@ description: 把 Engram 記憶庫重設成初始空狀態（清空 pending／arc
 
 ```bash
 # 在倉庫根目錄
-bun run .agents/skills/engram-reset/scripts/reset-store.ts --yes
+bun run scripts/reset-store.ts --yes
 ```
 
 自訂記憶庫：
 
 ```bash
-ENGRAM_STORE_DIR=/path/to/store bun run .agents/skills/engram-reset/scripts/reset-store.ts --yes
+ENGRAM_STORE_DIR=/path/to/store bun run scripts/reset-store.ts --yes
 ```
 
 沒有 `--yes` 時 script 會拒絕執行。

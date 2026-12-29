@@ -12,7 +12,9 @@ import {
   port,
   storeDir,
 } from "../config/paths.ts";
-import { chooseGrokModel, choosePiModel, readPool, readWorkspaceFrom, stampInTimezone } from "./memories.ts";
+import { readSetting } from "../config/paths.ts";
+import { chooseGrokModel, choosePiModel, readJsonl, readWorkspaceFrom, stampInTimezone } from "./memories.ts";
+import { repoRoot } from "../config/paths.ts";
 
 test("store dir default is demo-engram-data", () => {
   expect(defaultStoreDirRel).toBe("./demo-engram-data");
@@ -52,9 +54,10 @@ test("node path", () => {
 });
 
 test("read demo pool", async () => {
-  const pool = await readPool();
-  expect(Array.isArray(pool.pending)).toBe(true);
-  expect(Array.isArray(pool.archived)).toBe(true);
+  const pending = await readJsonl(join(repoRoot, "demo-engram-data", "memories", "pool", "pending.jsonl"));
+  const archived = await readJsonl(join(repoRoot, "demo-engram-data", "memories", "pool", "archived.jsonl"));
+  expect(Array.isArray(pending)).toBe(true);
+  expect(Array.isArray(archived)).toBe(true);
 });
 
 test("stampInTimezone Hong Kong", () => {
@@ -80,10 +83,11 @@ test("pi_model is explicit or left to pi", async () => {
     const prev = process.env.ENGRAM_GROK_MODEL;
     delete process.env.ENGRAM_GROK_MODEL;
     try {
+      const fromSetting = readSetting("ENGRAM_GROK_MODEL") ?? null;
       await writeFile(file, "timezone: Asia/Hong_Kong\nmemory_language: zh-Hant\ngrok_model: composer-2.5\n");
-      expect((await readWorkspaceFrom(dir)).grok_model).toBe("composer-2.5");
+      expect((await readWorkspaceFrom(dir)).grok_model).toBe(fromSetting || "composer-2.5");
       await writeFile(file, "timezone: Asia/Hong_Kong\nmemory_language: zh-Hant\n");
-      expect((await readWorkspaceFrom(dir)).grok_model).toBeNull();
+      expect((await readWorkspaceFrom(dir)).grok_model).toBe(fromSetting);
     } finally {
       if (prev === undefined) delete process.env.ENGRAM_GROK_MODEL;
       else process.env.ENGRAM_GROK_MODEL = prev;

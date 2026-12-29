@@ -4,10 +4,11 @@ import { join } from "node:path";
 
 const root = join(import.meta.dir, "../..");
 
-test("distill skill: independent Chain 文體 section with zh-Hant bans and examples", async () => {
+test("distill prompt pack points at chain prose with zh-Hant bans and examples", async () => {
   const skill = await readFile(join(root, ".agents/skills/engram-distill/SKILL.md"), "utf8");
   expect(skill).toContain("chain-prose.md");
-  expect(skill).toMatch(/寫 chain 前讀/);
+  const day = await readFile(join(root, ".agents/skills/engram-distill/day.md"), "utf8");
+  expect(day).toContain("chain-prose.md");
   const md = await readFile(join(root, ".agents/skills/engram-distill/chain-prose.md"), "utf8");
   expect(md).toMatch(/## Chain 文體/);
   expect(md).toMatch(/禁止.*口語粵語|口語粵語.*禁止/);
@@ -26,7 +27,6 @@ test("data-spec: chain prose aligned with distill; distill does not own asking",
   expect(chainSection).toMatch(/禁止.*口語粵語|口語粵語.*禁止/);
   expect(chainSection).toMatch(/分題材、寫成文/);
   expect(chainSection).toMatch(/合訂本|七篇/);
-  expect(md).toMatch(/distill skill.*不要.*clarify\/asking/);
   expect(md).toMatch(/clarify-generate/);
   expect(md).not.toMatch(/釐清只由 distill 出題/);
 });

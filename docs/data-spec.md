@@ -77,7 +77,7 @@ future_sight_upcoming_days: 30  # 可省略；可被 ENGRAM_FUTURE_SIGHT_UPCOMIN
   "id": "evt_20260916_a1b2c3",
   "ts": "2026-09-16T22:10:00+08:00",
   "raw": "使用者原句",
-  "note": "可選：skill 梳理後的一句話",
+  "note": "可選：ingest 梳理後的一句話",
   "attachments": [
     {
       "path": "_attachments/uploads/2026-09-16/menu.png",
@@ -95,11 +95,11 @@ future_sight_upcoming_days: 30  # 可省略；可被 ENGRAM_FUTURE_SIGHT_UPCOMIN
 | `note` | 可省略。梳理、分段、標主題時寫在這裡，不要改寫 `raw` 到認不出原句 |
 | `attachments` | 可省略或空陣列（與無圖的 0.2 相同）。非空時每項 `path`（vault 相對、形如 `_attachments/uploads/{日}/{檔}`）＋`relationship`（trim 後非空）。**對稱：** 若 `raw` 含任一合法 embed，或本陣列非空，則 embed path 集合與 `attachments[].path` 集合必須相等（順序不論；重複先集合正規化）。缺漏、缺檔、`|alias`、非法 path → 寫入端拒絕 |
 
-**ingest skill：** 把一次輸入梳理成 1～N 筆，append 到 `memories/pool/pending.jsonl`。不要寫 chain／nodes。**不要**新建釐清題（生題由 program 在 distill 之後另開 session 跑 `engram-clarify-generate`）。
+**ingest pipeline：** `POST /ingest` 或 `bun run ingest` 把一次輸入梳理成 1～N 筆，由程式指定 id 後 append 到 `memories/pool/pending.jsonl`。不要寫 chain／nodes。**不要**新建釐清題（生題由 program 在 distill 之後另開 clarify-generate 呼叫）。`POST /events` 仍是機械一筆。
 
-**distill skill：** 每次先讀 `memories/clarify/pending/`。能寫成事實的答案／aside 寫進相關 chain／nodes，frontmatter 加 `absorbed_at` 後移到 `clarify/history/`。不能寫成事實的，不發明正文，只加 `dismissed_because` 後移到 `history/`。半答只寫答到的事實，仍算吸收。然後處理 `memories/pool/pending.jsonl`：寫完對應 chain／nodes 後，把那些列移到 `archived.jsonl`。**不要**在本 skill 寫 `clarify/asking/`。讀事件 `attachments[].relationship`（無則當「本則附圖」）；day 相關則插入**同一**精確 embed；禁止發明 path、禁止當自己看得見像素。**Create mentions（0.6.1）：** 本批 pending `raw` 內每個 `[@…](node-create:{id})` **必須**建立（若尚無）對應 node 主檔；寫 chain 時改為 P1 wikilink，不得略過。
+**distill pipeline：** 程式快照本批 pending 與 clarify。每次先處理 `memories/clarify/pending/`。能寫成事實的答案／aside 寫進相關 chain／nodes，frontmatter 加 `absorbed_at` 後移到 `clarify/history/`。不能寫成事實的，不發明正文，只加 `dismissed_because` 後移到 `history/`。半答只寫答到的事實，仍算吸收。然後處理本批 `memories/pool/pending.jsonl`：先由模型把每則事件分到內容真正所屬的一天或數天，程式核對 event id 與 `YYYY-MM-DD` 後寫入那些 day 檔，再寫 chain／nodes，把那些列移到 `archived.jsonl`，再做磁碟檢查。`ts` 是送出時間。補記是正常輸入；模型依內容感知發生日，不把送出日當成發生日。**不要**在 distill 寫 `clarify/asking/`。讀事件 `attachments[].relationship`（無則當「本則附圖」）。pool day write 之後，程式從該日事件收集合法 attachment path，把缺少的精確 embed `![[_attachments/uploads/{day}/{file}]]` 補進 day 檔；禁止發明 path。模型不得聲稱看見像素。**Create mentions（0.6.1）：** 本批 pending `raw` 內每個 `[@…](node-create:{id})` **必須**建立（若尚無）對應 node 主檔。pool、clarify、future-sight 的 day write 之後，程式把該 day 檔裡每一個合法 `[@label](node-create:{id})` 改成 `[[nodes/{id}/{id}|label]]`；非法 id 留原 token。模型沒有 vault 工具，只回 markdown 或 JSON。回覆未通過該次呼叫的格式檢查時，程式在同一 session 把格式錯誤送回模型，直到回覆通過。
 
-**ask skill：** 讀 `memories/chain/`（日週月年）、`memories/pool/pending.jsonl`、`memories/future-sight/upcoming.md` 與 `longTerm.md`。週檔若有 frontmatter `open: true`，回答須說明那是本週至今的短稿。問題點名節點時，只比對各 node 的 id、frontmatter `aliases` 與第一個 H1：**唯一命中**才讀該主檔全文；多名命中只列 id 並詢問；零命中則說明沒有對上的節點。不讀未命中的 node 正文，不讀 `archived.jsonl`，**不讀 `clarify/`**。已沉澱敘事以鏈為準；被點名的主檔補上鏈會壓掉的穩定事實。
+**ask pipeline：** 程式讀近 30 個當地日的 day 檔、當週 week（若存在）、最新 month、最新 year、`memories/pool/pending.jsonl`、`memories/future-sight/upcoming.md` 與 `longTerm.md`。週檔若有 frontmatter `open: true`，程式在模型回答前加上一句，說明那是本週至今的短稿；多名命中只列 id 的路徑不加這句。問題點名節點時，只比對各 node 的 id、frontmatter `aliases` 與第一個 H1：**唯一命中**才把該主檔全文貼進 prompt；多名命中只列 id、不呼叫模型；零命中則說明沒有對上的節點。不讀未命中的 node 正文，不讀 `archived.jsonl`，**不讀 `clarify/`**。已沉澱敘事以鏈為準；被點名的主檔補上鏈會壓掉的穩定事實。
 
 ---
 
@@ -117,7 +117,7 @@ future_sight_upcoming_days: 30  # 可省略；可被 ENGRAM_FUTURE_SIGHT_UPCOMIN
 - **已存在：** 讀舊稿，吸收新事件後**整份取代**（不是檔尾 append 流水帳，也不是把舊文與新句拼接成合訂本）。
 - **不存在：** 新建完整敘事。
 - 正文語言跟 `memory_language`。`zh-Hant`＝**繁體中文書面語**（完整句子、自然日記散文）；**禁止**口語粵語、聊天腔、網路梗寫進 chain 正文。
-- **第一個標題行必須是 `##` 題材**。進行中的週記可以在標題前加 YAML frontmatter（見下）；其餘 chain 檔不要用日期／週號當頁脊（禁止 `# 2026-09-16`、禁止週一→週日目錄）。
+- **第一個標題行必須是 `##` 題材**。進行中的週記可以在標題前加 YAML frontmatter（見下）；其餘 chain 檔不要用日期／週號當頁脊（禁止 `# 2026-09-16`、禁止週一→週日目錄）。模型回覆若在第一個 `##` 之前有旁白，程式丟掉該前綴；`##` 黏在同一行後面時，從該 `##` 切開。整份回覆沒有 `##` 則失敗。Day／week／month／year 的 prompt 最後再貼一次：只回 chain markdown、第一行必須是 `##`、不要旁白。
 
 ### 分題材、寫成文（對齊 Engram chain 敘事）
 
@@ -138,7 +138,7 @@ future_sight_upcoming_days: 30  # 可省略；可被 ENGRAM_FUTURE_SIGHT_UPCOMIN
 
 時間錨：日＝當天情節自明；週＝週一／週末／`YYYY-MM-DD`；月＝上旬／下旬；年＝季節或月份。禁止無指涉的「這天／今日」。
 
-wikilink：該 `##` 節**第一次**提到已存在（或本批新建）的 node 用 `[[nodes/{id}/{id}|顯示名]]`；同節後文口語名即可。不發明路人 link。整拍省略則 link 也省略。
+wikilink：該 `##` 節**第一次**提到已存在（或本批新建）的 node 用 `[[nodes/{id}/{id}|顯示名]]`；同節後文口語名即可。不發明路人 link。整拍省略則 link 也省略。程式改寫 create token 不受這條第一次提及約束。本輪寫過的 chain 檔，由程式在 node 寫入之後，把已知 node 的獨特 id、第一個 H1、或 alias 的第一次提及改成該 wikilink。模型可寫口語名。
 
 ```markdown
 ## Acme 限流
@@ -156,20 +156,18 @@ wikilink：該 `##` 節**第一次**提到已存在（或本批新建）的 node
 
 | 層 | 何時寫／整份更新 |
 |----|------------------|
-| **day** | **必寫。** 每筆事件的 `ts` 當地日期，以及使用者寫明要補的 `YYYY-MM-DD`（常在 `raw` 第一行）。`ts` 是送出時間。寫明的日期是要補的那一天，不當成今天。 |
-| **week** | 該 ISO 週**已結束**（當地今日 **晚於** 該週星期日），或本輪寫了該週的日檔，或 `open-chain.ts` 列出該 id 時整份收成並刪掉 `open`。尚未結束、且本批日期落在當週時，寫**同一路徑**的短稿，frontmatter 僅以 `open: true` 為機器標記；第一個標題仍是 `##` 題材。使用者這次明說要寫本週時也是整份取代；週尚未結束則保留 `open: true`。 |
-| **month** | 本輪寫了該月已結束的日檔、重寫了與該月重疊的已結束週記、使用者這次明確要求寫月記，或 `open-chain.ts` 列出該 id。寫月記時跳過 `open: true` 的週檔，那些日子改讀 day。當月尚未過完且沒有上述理由時不寫。 |
-| **year** | 本輪寫了該年已結束的日檔、重寫了該年已結束的月記、使用者這次明確要求寫年記，或 `open-chain.ts` 列出該 id。優先讀月記，不讀進行中週稿。今年尚未過完且沒有上述理由時不寫。 |
+| **day** | **必寫。** 模型依每筆事件內容感知的發生日。`ts` 是送出時間，不是發生日的唯一依據。補記寫入真正所屬的那一天，不當成今天。本輪寫過的 day 再依下表決定是否重寫 week／month／year。 |
+| **week** | 該 ISO 週**已結束**（當地今日 **晚於** 該週星期日），且本輪寫了該週的日檔，或 `endedOpenChain` 列出該 id 時整份收成並刪掉 `open`。尚未結束、且本輪寫入的日期落在當週時，寫**同一路徑**的短稿，frontmatter 僅以 `open: true` 為機器標記；第一個標題仍是 `##` 題材。 |
+| **month** | 該月已結束，且本輪寫了該月的日檔、重寫了與該月重疊的已結束週記，或 `endedOpenChain` 列出該 id。寫月記時跳過 `open: true` 的週檔，那些日子改讀 day。當月尚未過完時不寫。`POST /distill` 不解析「寫這個月」。 |
+| **year** | 該年已結束，且本輪寫了該年的日檔、重寫了該年已結束的月記，或 `endedOpenChain` 列出該 id。優先讀月記，不讀進行中週稿。今年尚未過完時不寫。 |
 
 順序：先寫本批碰到的 **day** → 再寫碰到的**進行中週**短稿，以及「已結束或被點名」的週（讀該週**全部**已有日檔，不只本批；月記來源要跳過 `open: true` 的週檔）→ 同理 **month**（優先讀已收成的重疊週記；沒有再靠日檔）→ 同理 **year**（優先月記）。
 
-進行中的月／年：**不要**為了這次 distill 新建或改寫，除非使用者這次明說、本輪寫了該段已結束的日檔，或 `open-chain.ts` 列出該 id。日檔照寫。進行中的週：寫同路徑短稿（`open: true`）。寫週之前，distill 跑 `open-chain.ts`（今天用 prompt 的當地日期）。stdout 分 `week`、`month`、`year`。每段列出已結束且檔上仍有 `open: true` 的 id，沒有則 `none`。週的結束是星期日早於今天，月是 `YYYY-MM` 早於今天的月份，年是年份早於今天的年份。列出的 id 整份收成，不要求本批事件落在該段。Server distill 在 session 前刪掉這些檔的 `open: true`，不改正文。直接跑 skill 時由 skill 刪掉 `open`。取捨後去掉「至今」與過程旁白。腳本不寫正文。
+進行中的月／年：**不要**為了這次 distill 新建或改寫。日檔照寫。進行中的週：寫同路徑短稿（`open: true`）。程式用 `endedOpenChain` 列出已結束且檔上仍有 `open: true` 的 week／month／year。週的結束是星期日早於今天，月是 `YYYY-MM` 早於今天的月份，年是年份早於今天的年份。列出的 id 整份收成，不要求本批事件落在該段。程式在寫入 rollup 時加上或剝掉 `open: true`。取捨後去掉「至今」與過程旁白。
 
 缺日不進 vault。本批 `pool/pending.jsonl` 可解析 `ts` 的當地日期從最早到最晚，中間沒有 day 檔的日期只出現在該次 distill job 的 `output.missing_days`（見 `docs/api.md`）。不為此新建釐清題。
 
-補洞：讀檔時若發現某**已結束**時段已有下層、卻缺對應週／月／年檔，可以順便補寫；不要為了找洞而掃遍整個 vault。
-
-未結束的週照上表寫短稿。未結束的月、年要寫時，使用者須明說（例如「未結束的月也寫」）。沒說就當不寫。
+本版不掃 vault 補寫更早缺漏的週／月／年檔。未結束的週照上表寫短稿。未結束的月、年不寫。
 
 ---
 
@@ -180,9 +178,9 @@ wikilink：該 `##` 節**第一次**提到已存在（或本批新建）的 node
 可選 YAML frontmatter：
 
 - **`activity_score`**（整數 0–100）：供 UI 顯示活躍分；**distill 不維護**。自 Engram 匯入時，若來源有 `nodes/{id}/score.yaml`（`score:` 或 `activity_score:`），import 腳本機械合併進主檔 frontmatter。
-- **`aliases`**（字串清單）：其他 id 或顯示名。同一實體只留一份主檔。合併由 pi-agent skill `engram-node` 在使用者指名後寫入，並用腳本改寫 wikilink（`memories/chain/`、其他 node、`future-sight/`、`pending.jsonl`）。不改 `clarify/`，不改寫 `archived.jsonl`。不留 `merged_into` 指針。
+- **`aliases`**（字串清單）：其他 id 或顯示名。同一實體只留一份主檔。`writeNodeFile` 寫入 node 主檔時，程式保留該檔既有 aliases，並聯集回覆 frontmatter 裡的 aliases。合併由 `bun run node -- merge` 在使用者指名後寫入：程式把主檔舊 aliases、從檔舊 aliases、回覆 aliases、從檔 id、以及從檔第一個 H1（trim 後非空時）寫進主檔 aliases，再用腳本改寫 wikilink（`memories/chain/`、其他 node、`future-sight/`、`pending.jsonl`）。不改 `clarify/`，不改寫 `archived.jsonl`。不留 `merged_into` 指針。
 
-**刪除／空殼：** 使用者指名刪除，或 distill 判定「本批開始前已存在、Standing facts 與 Current situation 仍空或只有佔位、本批仍寫不出事實」時，同一腳本把 wikilink 改成純文字並刪目錄。本批 `node-create` 新建的骨架同一輪不刪。
+**刪除／空殼：** 使用者指名刪除，或 distill 在 nodes 回覆寫入之後，對 job 開始時已存在、不是本批 `node-create`、本輪寫過、且 Standing facts 與 Current situation 在 trim 後皆空的 node，同一腳本把 wikilink 改成純文字並刪目錄。模型 `delete` 陣列可為空；若列出 id，仍須通過同一組存在、非本批 create、且兩段皆空的檢查，否則 job 失敗。本批 `node-create` 新建的骨架同一輪不刪。本輪寫過或本批 `node-create` 的 node，若與另一份 live node 共用完全相同的 id，或 trim 後長度至少 2 且大小寫不敏感相同的第一個 H1 或 alias，job 失敗。程式不因此合併兩份 node。id 只與另一份 id 做完全相等比對；H1 與 alias 只與另一份 H1 或 alias 做大小寫不敏感比對。
 
 `id`：目錄名＝主檔名＝wikilink 兩段 path。**允許 Unicode**（含中文）；禁止 `/`、`\`、`..`、空字串（對齊 Engram）。新建時仍建議英文 kebab／拼音以利 URL，非硬性。
 
@@ -223,11 +221,11 @@ wikilink：該 `##` 節**第一次**提到已存在（或本批新建）的 node
 | `id` | `[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}` |
 | `anchor_start`／`anchor_end` | `YYYY-MM-DD`，含起迄；`anchor_end`＜當地今日 → 過期，留給 distill 改寫 |
 | `kind` | `dated` 或 `intent`。缺欄時：起迄同一天視為 `dated`，否則 `intent`。改寫時寫回 |
-| zone | `upcoming`＝近端檔；`longTerm`＝較遠檔（**不**在 GET 時自動重分桶；distill／skill 依事件改寫整檔） |
+| zone | `upcoming`＝近端檔；`longTerm`＝較遠檔（**不**在 GET 時自動重分桶；distill pipeline 依模型 JSON 改寫條目） |
 
 **`GET /future-sight`：** 只讀。不刪過期條目、不寫 pending。`swept_expired` 是仍在檔內且 `anchor_end` 早於當地今天的 id。詳見 `docs/api.md`。
 
-**ask skill：** 可讀兩個 zone 檔（與 chain、pending 並用）。**distill：** `anchor_end` 早於今天的條目必須改寫（已發生、改期、或放棄）；`intent` 不因窗口結束而標成完成或失敗。沒有證據不要寫成已發生。句子進 day，不在 zone 留 `## Closed`。
+**ask：** 可貼兩個 zone 檔（與 chain、pending 並用）。**distill：** `anchor_end` 早於今天的條目必須改寫（已發生、改期、或放棄）；`intent` 不因窗口結束而標成完成或失敗。沒有證據不要寫成已發生。句子進 day，不在 zone 留 `## Closed`。
 
 ---
 
@@ -239,7 +237,7 @@ wikilink：該 `##` 節**第一次**提到已存在（或本批新建）的 node
 |------|------|
 | `id` | `cla_`＋當地 `YYYYMMDD`＋`_`＋6 位小寫字母數字；檔名＝`{id}.md` |
 | frontmatter | 至少 `id`、`ts`（RFC3339）。aside 另必含 `kind: aside` |
-| asking | 待人答；**只** `engram-clarify-generate` skill（program 在 distill 之後另開 session）新建。一題一個能寫進某個 day 或 node 的事實。有可問缺口時 1–5 題，5 是上限；沒有缺口時 0 題並在 job 寫一句原因。distill **不**寫 asking |
+| asking | 待人答；**只** distill 之後的 clarify-generate 呼叫新建。一題一個能寫進某個 day 或 node 的事實。有可問缺口時 1–5 題，5 是上限；沒有缺口時 0 題並在 job 寫一句原因。程式在寫 asking 之前丟棄與 asking／pending 題幹 trim 後完全相同的回覆題，以及同一回覆裡較後的完全相同題。回覆有 1–5 題且全被丟棄時，job 成功、不新建 asking，並寫 `clarify_skip_reason` 為 `duplicate questions already asking or pending`。distill **不**寫 asking |
 | pending | 已答（submit 寫入 `## Answer` 後移入）或 aside 直接新建；下一次 distill 必須移走。aside **不是** pool 事件 |
 | history | Distill 吸收：frontmatter `absorbed_at`（RFC3339），沒有 `dismissed_because`。Distill 捨棄：`dismissed_because` 為 trim 後非空的短句，沒有 `absorbed_at`。`DELETE /clarify/asking/{id}` 仍只寫 `dismissed: true`，不走這兩個鍵 |
 
@@ -252,7 +250,7 @@ Ingest／`POST /events`／server **不**生成問題。Ask **不**讀本目錄�
 讀取：`GET /attachments/file?path=` 僅允許上款 path 形。  
 Chain／事件／node 正文引用附圖時，**持久化**只用精確 `![[_attachments/uploads/{日}/{檔}]]`（相對 `memories/`；不要含 `|alias`），以便 Obsidian 與 Engram 同形。各層只重複同一路徑，不複製檔案。Server **不**組 Engram 式 appendix；關係只存在事件 `attachments[]`。
 
-**禁止**把 `![](/api/attachments/file?path=…)` 或 `![](/attachments/file?path=…)` 寫進 vault（那是 Engram UI 讀時轉換）。Distill／ingest 只寫 wikilink；自 Engram 匯入時腳本會機械轉回 wikilink（`server/markdown/embeds.ts`）。Web UI 讀正文時可暫時相容 legacy URL，但出檔應正規化。
+**禁止**把 `![](/api/attachments/file?path=…)` 或 `![](/attachments/file?path=…)` 寫進 vault（那是 Engram UI 讀時轉換）。`writeChainFile` 與 `writeNodeFile` 落檔前把合法 HTTP attachment URL 正規化成 `![[_attachments/uploads/{day}/{file}]]`。Distill／ingest 只寫 wikilink；自 Engram 匯入時腳本會機械轉回 wikilink（`server/markdown/embeds.ts`）。Web UI 讀正文時可暫時相容 legacy URL，但出檔應正規化。
 
 ## 搜尋範圍（機械 `GET /search`）
 
@@ -265,11 +263,13 @@ Chain／事件／node 正文引用附圖時，**持久化**只用精確 `![[_att
 ## Store git（0.3.2）
 
 - Git 根＝**store 根**（`ENGRAM_STORE_DIR`），**local only**（預設無 remote；文件不建議 push 私人 store）。
-- **觸發：** server 機械寫入或 distill job **成功終態**、reset skill 成功清空後，program 呼叫 `commitStore`（skills **不**負責 git）。純 pi-agent 直寫 vault 不在範圍。
+- **觸發：** server 機械寫入或 distill／ingest job **成功終態**、CLI distill／ingest 成功、reset skill 成功清空後，program 呼叫 `commitStore`。
 - **追蹤：** `memories/`、`workspace.yaml`（若存在）。**忽略：** `jobs/`、OS 垃圾（store 根 `.gitignore`）。
 - **失敗：** 業務已成功則不回滾；git 失敗只 log。
 - Message 形如 `engram: event evt_…`（禁止正文）。
 
 ## Jobs（僅 server）
 
-`{store}/jobs/{job_id}.json`：HTTP 派 Pi 時的狀態。欄位見 `docs/api.md`。skills 離線操作**不必**寫這裡。不要把 jobs 放進 `memories/`。
+`{store}/jobs/{job_id}.json`：HTTP 派工狀態。欄位見 `docs/api.md`。CLI **不必**寫這裡。不要把 jobs 放進 `memories/`。
+
+`ENGRAM_DEBUG` 為 `1`、`true`、`yes` 或 `on` 時，每次 agent `send` 把一行 JSON 追加到 `{store}/jobs/debug.log`。每行是一個物件：`ts`、`kind`、`prompt`，以及 `reply` 或 `error`。prompt／reply 內的換行以 JSON 字串保存，所以一則 message 仍是一行。該檔可含 vault 正文，不進 `memories/`，也不寫進 job JSON 或終端。未設或其他值則不寫。

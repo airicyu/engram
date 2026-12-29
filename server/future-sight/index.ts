@@ -271,6 +271,45 @@ export async function sweepFutureSight(
   };
 }
 
+export function effectiveFutureSightKind(anchor: FutureSightAnchor): FutureSightKind {
+  if (anchor.kind === "dated" || anchor.kind === "intent") return anchor.kind;
+  return anchor.anchor_start === anchor.anchor_end ? "dated" : "intent";
+}
+
+export async function replaceFutureSightAnchor(
+  memoriesRoot: string,
+  next: FutureSightAnchor,
+  updatedAt: string,
+): Promise<void> {
+  for (const zone of ["upcoming", "longTerm"] as const) {
+    const anchors = await readZoneAnchors(zone, memoriesRoot);
+    const index = anchors.findIndex((a) => a.id === next.id);
+    if (index < 0) continue;
+    anchors[index] = { ...next, content: next.content };
+    await writeZoneAnchors(zone, anchors, memoriesRoot, updatedAt);
+    return;
+  }
+  throw new Error(`future-sight id missing ${next.id}`);
+}
+
+export async function removeFutureSightAnchor(
+  memoriesRoot: string,
+  id: string,
+  updatedAt: string,
+): Promise<void> {
+  for (const zone of ["upcoming", "longTerm"] as const) {
+    const anchors = await readZoneAnchors(zone, memoriesRoot);
+    if (!anchors.some((a) => a.id === id)) continue;
+    await writeZoneAnchors(
+      zone,
+      anchors.filter((a) => a.id !== id),
+      memoriesRoot,
+      updatedAt,
+    );
+    return;
+  }
+}
+
 /** Ids in either zone whose anchor_end is before local today. */
 export async function expiredFutureSightIds(memoriesRoot: string, today: string): Promise<string[]> {
   const ids: string[] = [];

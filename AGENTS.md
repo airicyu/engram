@@ -1,6 +1,6 @@
 # Engram — agent guide
 
-This repo is **Engram**, a personal memory prototype. **Skills write the vault.** The Bun server and static UI only read files, do mechanical writes, and dispatch jobs. You can run skills with **pi-agent** from the repo root without starting the server.
+This repo is **Engram**, a personal memory prototype. **The program writes the vault.** The model returns markdown or JSON and has no vault tools. `.agents/skills/` holds prompt text. `bun run distill|ask|ingest|node` and the optional Bun server call the same pipelines. Running `pi` at the repo root is not a vault writer.
 
 The repo stands alone. Do not depend on another product repo. There is **no** dream staging, approve/discard, activities/short-term split, or in-process cron.
 
@@ -24,8 +24,8 @@ Memory text language is `memory_language` in `workspace.yaml`, default `zh-Hant`
 
 | Path | Role |
 |------|------|
-| [`.agents/skills/`](.agents/skills/) | Pi skills that write or read the vault |
-| [`server/`](server/) | Optional Bun server: read, mechanical write, 202 dispatch |
+| [`.agents/skills/`](.agents/skills/) | Prompt markdown for no-tool model calls |
+| [`server/`](server/) | Bun pipelines: read, mechanical write, 202 dispatch, vault writes after a model reply |
 | [`web/`](web/) | Static UI (hash routes). No React, no Vite |
 | [`docs/data-spec.md`](docs/data-spec.md) | Vault contract |
 | [`docs/api.md`](docs/api.md) | HTTP contract |
@@ -66,12 +66,12 @@ Memory text language is `memory_language` in `workspace.yaml`, default `zh-Hant`
 
 These hold until an INDEX explicitly replaces one.
 
-1. **Judgment stays in skills.** The server only does control plane: step order, locks, job/202, flags, mechanical I/O (read, append, move, path/MIME checks). It does not classify how to write a diary, whether to open a node, what clarify question to ask, or prose style.
-2. **Thin pipeline is allowed.** `POST` → job → skill is fine. Putting "how memory understands the world" into TypeScript is not.
+1. **The program writes the vault.** Distill, ask, ingest, clarify-generate, and node merge/delete are program pipelines. The model has no tools. Judgment of which day a pool event belongs to, diary style, whether to open a node, and what to ask stays in the model reply. The program validates those day ids. Paths, ids, moves, archive, and disk checks stay in the program. When a reply fails the format check, the program sends that error back in the same session until the reply passes.
+2. **Do not put memory understanding into TypeScript.** The program may orchestrate stages and validate reply shape. It does not grade prose, invent diary sentences, or decide clarify questions.
 3. **A fixed pipeline needs its own note** (order, why those steps are in the program, what the program must not decide). Authority: [`docs/architecture/orchestration.md`](docs/architecture/orchestration.md).
-4. **No** dream staging, approve/discard, or dream report. Store git is local-only, commits only after a successful server-listed write, and never pushes. A skill run straight from pi-agent does **not** auto-commit.
-5. **Distill gate.** Authority: `engram-distill` and [`docs/data-spec.md`](docs/data-spec.md) (when to write day / week / month / year). Day is required. An open week may exist. An open month or year may not.
-6. **Nodes.** Do not merge two nodes by name similarity. Merge and delete only when the user names the ids, via `engram-node`. Do not maintain `activity_score` in distill.
+4. **No** dream staging, approve/discard, or dream report. Store git is local-only, commits only after a successful server-listed write or successful distill/ingest job or CLI, and never pushes.
+5. **Distill gate.** Authority: `server/pipeline/distill-assign.ts`, `server/pipeline/gate.ts`, and [`docs/data-spec.md`](docs/data-spec.md) (when to write day / week / month / year). The model assigns each pool event to the day or days the content belongs to. The program writes those day files. Week, month, and year follow the days written this run. Day is required. An open week may exist. An open month or year may not.
+6. **Nodes.** Do not merge two nodes by name similarity. Merge and delete only when the user names the ids, via `bun run node`. Do not maintain `activity_score` in distill.
 7. **UI** stays static files under `web/`. Do not add React or Vite.
 
 ### Privacy (hard)
@@ -82,26 +82,26 @@ Do not copy a real vault into tests, demos, fixtures, or roadmap prose. If demo 
 
 ### Skills
 
-| Skill | Role |
-|-------|------|
-| `engram-ingest` | Pi-agent turns speech into pending events. UI / `POST /events` does not use this skill and does not create clarify questions |
-| `engram-distill` | Absorb `clarify/pending/`, write chain and nodes, archive the pool. Does **not** write `asking` |
-| `engram-clarify-generate` | Second distill session: write 0–5 one-fact questions in `clarify/asking/` (skip the session if nothing was distilled; 5 is the ceiling) |
-| `engram-ask` | Read chain, pending, and future-sight. Read one node file only when the question names it |
-| `engram-node` | Merge or delete a node the user named, and rewrite wikilinks. No UI, no HTTP |
-| `engram-reset` | Empty the store after confirmation. Runs the skill script |
+| Skill pack | Role |
+|------------|------|
+| `engram-ingest` | Prompt text for `POST /ingest` and `bun run ingest`. UI / `POST /events` stays mechanical and does not create clarify questions |
+| `engram-distill` | Prompt text for Session A. The program absorbs clarify, assigns pool events to days, writes chain and nodes, archives the pool, and disk-checks. Does **not** write `asking` |
+| `engram-clarify-generate` | Second distill call: 0–5 one-fact questions in `clarify/asking/` (skip if Session A had no pool or clarify work; 5 is the ceiling) |
+| `engram-ask` | Prompt text. The program selects chain, pending, and future-sight, and pastes at most one node file |
+| `engram-node` | Prompt text for merge. CLI merge or delete when the user names the ids. No UI, no HTTP |
+| `engram-reset` | Empty the store after confirmation. Runs the reset script |
 
-Chain prose: `engram-distill` and [`docs/data-spec.md`](docs/data-spec.md) (分題材、寫成文).
+Chain prose: `.agents/skills/engram-distill/chain-prose.md` and [`docs/data-spec.md`](docs/data-spec.md) (分題材、寫成文).
 
 ### Server (optional)
 
-`bun run dev` → `127.0.0.1` and `ENGRAM_PORT` (else `8797`).
+`bun run dev` → `127.0.0.1` and `ENGRAM_PORT` (else `8797`). CLI: `bun run distill`, `bun run ask -- --q`, `bun run ingest -- --raw`, `bun run node`.
 
 - Sync reads: `GET /search`, `/clarify/*`, `/nodes/graph`, `/attachments/file`, chain, nodes, pool, jobs.
 - Mechanical writes: `POST /events`, `POST /attachments`, clarify submit / delete / aside.
-- 202 dispatch: `POST /distill` and `POST /ask`.
+- 202 dispatch: `POST /distill`, `POST /ask`, and `POST /ingest`.
 
-No in-process cron. A system crontab may `POST /distill`. `ENGRAM_AGENT` selects the runner (`pi` or `grok`, default `pi`). Pi model for the Pi runner: `ENGRAM_PI_MODEL` / `PI_MODEL`, then `workspace.yaml` `pi_model`. If neither is set, the Pi session uses the Pi agent default (`~/.pi/agent/settings.json`). An explicit value does not change the interactive `pi` CLI. Pi sessions pass `thinkingLevel` `high` unless the explicit model string resolves a level, or `ENGRAM_PI_THINKING` sets one (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). A blank `ENGRAM_PI_THINKING` leaves that resolution in place. Grok model: `ENGRAM_GROK_MODEL`, then `workspace.yaml` `grok_model`, else Cursor model id `auto`. `ENGRAM_GROK_CONTEXT`, `ENGRAM_GROK_REASONING_EFFORT`, and `ENGRAM_GROK_FAST` are sent as `context`, `reasoning_effort`, and `fast` only when non-empty. Grok sessions log `thinking sdk-default` and do not send a Pi thinking level. `CURSOR_API_KEY` is process environment only. When it is unset, the Grok runner omits `apiKey` and the SDK uses the login stored by `Cursor.auth.login()` (`~/.cursor/sdk/auth.json`), not the interactive Grok CLI login.
+No in-process cron. A system crontab may `POST /distill`. `ENGRAM_AGENT` selects the runner (`pi` or `grok`, default `pi`). Each model call opens a session, and a format-check failure is sent back in that same session until the reply passes. Pi model for the Pi runner: `ENGRAM_PI_MODEL` / `PI_MODEL`, then `workspace.yaml` `pi_model`. If neither is set, the Pi session uses the Pi agent default (`~/.pi/agent/settings.json`). An explicit value does not change the interactive `pi` CLI. Pi sessions pass `thinkingLevel` `high` unless the explicit model string resolves a level, or `ENGRAM_PI_THINKING` sets one (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). A blank `ENGRAM_PI_THINKING` leaves that resolution in place. Grok model: `ENGRAM_GROK_MODEL`, then `workspace.yaml` `grok_model`, else Cursor model id `auto`. `ENGRAM_GROK_CONTEXT`, `ENGRAM_GROK_REASONING_EFFORT`, and `ENGRAM_GROK_FAST` are sent as `context`, `reasoning_effort`, and `fast` only when non-empty. Grok sessions log `thinking sdk-default` and do not send a Pi thinking level. `ENGRAM_DEBUG` (`1`, `true`, `yes`, or `on`) appends each agent prompt and reply as one JSON line to `{store}/jobs/debug.log`. Unset leaves debug off. That file can contain vault prose and stays out of job JSON and the terminal. `CURSOR_API_KEY` is process environment only. When it is unset, the Grok runner omits `apiKey` and the SDK uses the login stored by `Cursor.auth.login()` (`~/.cursor/sdk/auth.json`), not the interactive Grok CLI login.
 
 UI hashes: `#/events` `#/seek` `#/clarify` `#/memory`.
 

@@ -3,6 +3,7 @@ import {
   formatCreateMentionToken,
   mentionCreateIds,
   parseCreateMentions,
+  rewriteCreateMentions,
   sanitizeMentionId,
   validateCreateMentionsInRaw,
 } from "../nodes/mentions.ts";
@@ -35,6 +36,19 @@ describe("parseCreateMentions", () => {
   test("formatCreateMentionToken", () => {
     expect(formatCreateMentionToken("tommy")).toBe("[@tommy](node-create:tommy)");
     expect(formatCreateMentionToken("tommy", "Tommy")).toBe("[@Tommy](node-create:tommy)");
+  });
+
+  test("rewriteCreateMentions turns legal tokens into wikilinks", () => {
+    expect(rewriteCreateMentions("Met [@Fictional](node-create:fict-new).")).toBe(
+      "Met [[nodes/fict-new/fict-new|Fictional]].",
+    );
+    expect(rewriteCreateMentions("Met [@x](node-create:bad id).")).toBe("Met [@x](node-create:bad id).");
+    expect(rewriteCreateMentions("Met [@Fictional](node-create: fict-new).")).toBe(
+      "Met [@Fictional](node-create: fict-new).",
+    );
+    expect(rewriteCreateMentions("Met [@Fictional](node-create:fict-new ).")).toBe(
+      "Met [@Fictional](node-create:fict-new ).",
+    );
   });
 });
 

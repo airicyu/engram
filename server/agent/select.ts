@@ -4,6 +4,7 @@
  */
 
 import { readSetting } from "../config/paths.ts";
+import { withAgentDebug } from "./debug.ts";
 import { grokRunner } from "./grok.ts";
 import { piRunner } from "./pi.ts";
 import type { AgentRunner } from "./runner.ts";
@@ -15,7 +16,7 @@ export function agentSetting(): string {
 
 export function selectAgent(): AgentRunner {
   const agent = agentSetting();
-  if (agent === "pi") return piRunner;
-  if (agent === "grok") return grokRunner;
+  if (agent === "pi") return withAgentDebug(piRunner);
+  if (agent === "grok") return withAgentDebug(grokRunner);
   throw new Error(`ENGRAM_AGENT ${agent}: expected pi or grok`);
 }

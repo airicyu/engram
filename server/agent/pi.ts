@@ -1,6 +1,6 @@
 /**
- * Pi coding-agent sessions for one Engram skill turn.
- * Tool names and pi_model stay in this file.
+ * Pi sessions with no tools, no skills, and no AGENTS context files.
+ * The program pastes prompt markdown into the user prompt.
  */
 
 import {
@@ -11,14 +11,21 @@ import {
   resolveCliModel,
   SessionManager,
   SettingsManager,
-  type AgentSession,
+  type AgentSession as PiAgentSession,
 } from "@earendil-works/pi-coding-agent";
 import { readSetting, repoRoot } from "../config/paths.ts";
 import { readWorkspace } from "../vault/index.ts";
-import type { AgentRunner, AgentSessionKind } from "./runner.ts";
+import type { AgentRunner, AgentSession } from "./runner.ts";
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 type ThinkingLevel = (typeof THINKING_LEVELS)[number];
+
+export const PI_SESSION_FLAGS = {
+  noTools: "all" as const,
+  tools: [] as string[],
+  noSkills: true,
+  noContextFiles: true,
+};
 
 /**
  * A blank env keeps the level from the model string, or `high`.
@@ -39,18 +46,7 @@ function isThinkingLevel(value: string): value is ThinkingLevel {
   return (THINKING_LEVELS as readonly string[]).includes(value);
 }
 
-const WRITE_TOOLS = ["read", "grep", "find", "ls", "edit", "write"] as const;
-/** Distill must delete clarify/pending after copying into history. write/edit cannot remove a file. */
-const DISTILL_TOOLS = [...WRITE_TOOLS, "bash"] as const;
-const READ_TOOLS = ["read", "grep", "find", "ls"] as const;
-
-export function toolsFor(kind: AgentSessionKind): readonly string[] {
-  if (kind === "ask") return READ_TOOLS;
-  if (kind === "distill") return DISTILL_TOOLS;
-  return WRITE_TOOLS;
-}
-
-function lastAssistantText(s: AgentSession): string {
+function lastAssistantText(s: PiAgentSession): string {
   const msgs = s.messages;
   for (let i = msgs.length - 1; i >= 0; i--) {
     const m = msgs[i];
@@ -68,14 +64,15 @@ function lastAssistantText(s: AgentSession): string {
 }
 
 async function openPiSession(opts: {
-  tools: readonly string[];
   onLog: (line: string) => void;
   label: string;
-}): Promise<AgentSession> {
+}): Promise<PiAgentSession> {
   const agentDir = getAgentDir();
   const loader = new DefaultResourceLoader({
     cwd: repoRoot,
     agentDir,
+    noSkills: PI_SESSION_FLAGS.noSkills,
+    noContextFiles: PI_SESSION_FLAGS.noContextFiles,
   });
   await loader.reload();
 
@@ -111,7 +108,8 @@ async function openPiSession(opts: {
   const { session, modelFallbackMessage } = await createAgentSession({
     cwd: repoRoot,
     agentDir,
-    tools: [...opts.tools],
+    noTools: PI_SESSION_FLAGS.noTools,
+    tools: [...PI_SESSION_FLAGS.tools],
     ...(explicit?.model ? { model: explicit.model } : {}),
     thinkingLevel,
     modelRuntime,
@@ -137,17 +135,22 @@ async function openPiSession(opts: {
 }
 
 export const piRunner: AgentRunner = {
-  async run(turn) {
+  async open(opts) {
     const session = await openPiSession({
-      tools: toolsFor(turn.kind),
-      onLog: turn.onLog,
-      label: turn.kind,
+      onLog: opts.onLog,
+      label: opts.kind,
     });
-    try {
-      await session.prompt(turn.prompt);
-      return lastAssistantText(session);
-    } finally {
-      session.dispose();
-    }
+    const wrapped: AgentSession = {
+      async send(prompt) {
+        await session.prompt(prompt);
+        const text = lastAssistantText(session);
+        opts.onLog(`${opts.kind} reply chars=${text.trim().length}`);
+        return text;
+      },
+      close() {
+        session.dispose();
+      },
+    };
+    return wrapped;
   },
 };

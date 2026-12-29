@@ -2,12 +2,12 @@
  * Lists chain files that still say open: true after that week, month, or year has ended.
  * Does not read diary prose and does not rewrite files.
  *
- * bun run .agents/skills/engram-distill/scripts/open-chain.ts --store <store> --today YYYY-MM-DD
+ * bun run server/chain/open-chain.ts --store <store> --today YYYY-MM-DD
  */
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { weekDateRange } from "../../../../server/chain/time.ts";
+import { weekDateRange } from "./time.ts";
 
 export type EndedOpenChain = {
   week: string[];

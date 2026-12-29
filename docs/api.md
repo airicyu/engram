@@ -4,9 +4,9 @@
 
 讀取型 GET **同步讀檔**，毫秒級。  
 機械寫入（`POST /events`、上傳附圖、釐清 submit／delete／aside）**同步落檔**（不經 agent）。  
-會跑 skill 的操作（`/distill`、`/ask`）**一律 202 + job**。Runner 由 `ENGRAM_AGENT` 選擇（`pi` 或 `grok`，未設為 `pi`）。
+會呼叫模型的操作（`/distill`、`/ask`、`/ingest`）**一律 202 + job**。Runner 由 `ENGRAM_AGENT` 選擇（`pi` 或 `grok`，未設為 `pi`）。模型沒有 vault 工具；程式驗證回覆後寫檔。`ENGRAM_DEBUG` 開啟時，每次 agent `send` 以一行 JSON 寫入 `{store}/jobs/debug.log`，不寫進 job JSON。
 
-**Store git（0.3.2）：** 下列操作**成功**結束後，server 可能在 `{store}` 根自動 `git init`（若尚無）並 **local commit**（單行 message `engram: …`；不含正文）。失敗只記 log，不改已成功 HTTP。**不** push。**不**含純 skill CLI 直寫 vault 或唯讀 GET。
+**Store git（0.3.2）：** 下列操作**成功**結束後，server 可能在 `{store}` 根自動 `git init`（若尚無）並 **local commit**（單行 message `engram: …`；不含正文）。失敗只記 log，不改已成功 HTTP。**不** push。**不**含唯讀 GET。CLI `bun run distill` 與 `bun run ingest` 成功後也會 local commit。
 
 **空讀：** 列表／搜尋／釐清／圖等「無資料」→ **200**＋該端點既定 JSON envelope，其集合欄為空陣列（如 `{ hits: [] }`、`{ items: [] }`、`{ nodes: [], edges: [] }`）。404 只給未知路由，或附件 path 消毒後檔不存在。釐清缺題 submit／delete → 200＋`present: false`（冪等，不是 404）。
 
@@ -44,13 +44,14 @@
 | `POST /clarify/asking/{id}/submit` | `{ "answer": "…" }` | 寫答案、移到 `clarify/pending/`。缺檔 → 200＋`present: false`。非法 id → 400 |
 | `DELETE /clarify/asking/{id}` | — | 移到 `history` 並標 dismissed。缺檔 → 200＋`present: false`。非法 id → 400 |
 | `POST /clarify/aside` | `{ "raw": "…" }` | 在 `clarify/pending/` 新建 aside（`kind: aside`）；**不是** pool 事件。**200** `{ id, present: true }` |
-| `POST /distill` | `{}` | 202 job → `engram-distill`（與 UI 按鈕、crontab 同一 worker） |
-| `POST /ask` | `{ "q": "…" }` | 202 job → `engram-ask` |
+| `POST /distill` | `{}` | 202 job → distill pipeline（與 UI 按鈕、crontab、`bun run distill` 同一寫入路徑） |
+| `POST /ask` | `{ "q": "…" }` | 202 job → ask pipeline |
+| `POST /ingest` | `{ "raw": "…" }` | `raw` trim 後空白 → **400** `missing_raw`，不入列。否則 **202** `{ job_id, status }`。模型回 JSON `events`；程式指定 id 並 append。回覆 `raw` 含合法 attachment embed、非法 `ts`、或 create-mention 檢查失敗 → job failed，不 append |
 
-Pi 派工成功受理：**202** `{ job_id, status: "queued" }`，再 poll `GET /jobs/{id}`。  
-要拆筆或寫 `note` 請用 pi-agent 的 **engram-ingest** skill。
+派工成功受理：**202** `{ job_id, status: "queued" }`，再 poll `GET /jobs/{id}`。  
+`POST /events` 仍是機械一筆。要拆筆或寫 `note` 用 `POST /ingest` 或 `bun run ingest`。
 
-同時只跑 **一個** Pi job。避免兩場 distill 搶寫同一批檔。
+佇列一次只跑一個 job。避免兩場 distill 搶寫同一批檔。
 
 定時沉澱：**不要**在 process 內建 cron；系統 crontab 對 `POST /distill` 即可（與按鈕同一 worker）。
 
@@ -74,7 +75,7 @@ Pi 派工成功受理：**202** `{ job_id, status: "queued" }`，再 poll `GET /
 }
 ```
 
-`kind`：`distill`｜`ask`。  
+`kind`：`distill`｜`ask`｜`ingest`。  
 `status`：`queued`｜`running`｜`completed`｜`failed`。  
 `output.text` 始終是該次執行的文字。`ask` 完成時即回答正文。  
-`distill` **成功**時另有 `output.missing_days`：本批 pool 裡可解析 `ts` 的當地日期，從最早到最晚（含首尾）之間、沒有 day 檔的 `YYYY-MM-DD`，升序。沒有可解析日期時為 `[]`。失敗的 job 不寫 `missing_days`。`ask` 沒有這個欄位。Session B 新建 0 題且回覆非空時，成功的 distill job 另有 `output.clarify_skip_reason`（該回覆 trim 後的整段）。寫了 1–5 題，或蒸餾前沒有 work 而沒跑 Session B 時，不帶這個欄位。尋問 UI 可列近 20 筆 `kind===ask` 且終態的摘要（題目用 `input.q`），點選展示 `output.text`，**不**重跑。
+`distill` **成功**時另有 `output.missing_days`：本批 pool 裡可解析 `ts` 的當地日期，從最早到最晚（含首尾）之間、沒有 day 檔的 `YYYY-MM-DD`，升序。沒有可解析日期時為 `[]`。失敗的 job 不寫 `missing_days`。`ask` 與 `ingest` 沒有這個欄位。Session B 新建 0 題且 `skip_reason` trim 後非空時，成功的 distill job 另有 `output.clarify_skip_reason`。程式丟棄完全重複的回覆題；若回覆有 1–5 題且去重後為 0，成功 job 的 `output.clarify_skip_reason` 為 `duplicate questions already asking or pending`，不要求模型 `skip_reason`。寫了 1–5 題，或 Session A 開始前沒有 pool／clarify work 而沒跑 Session B 時，不帶這個欄位。尋問 UI 可列近 20 筆 `kind===ask` 且終態的摘要（題目用 `input.q`），點選展示 `output.text`，**不**重跑。

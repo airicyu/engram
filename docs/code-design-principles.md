@@ -1,6 +1,6 @@
 # Code design principles
 
-How a change under `server/` or `web/` is designed, split, and grouped. An INDEX overrides this file when it names the rule it replaces. Vault shape is [`data-spec.md`](data-spec.md). Standing bans (skills own judgment, no dream/approve) are in [`AGENTS.md`](../AGENTS.md) and [`roadmap/GUIDELINES.md`](roadmap/GUIDELINES.md).
+How a change under `server/` or `web/` is designed, split, and grouped. An INDEX overrides this file when it names the rule it replaces. Vault shape is [`data-spec.md`](data-spec.md). Standing bans (program writes files, model returns text, no dream/approve) are in [`AGENTS.md`](../AGENTS.md) and [`roadmap/GUIDELINES.md`](roadmap/GUIDELINES.md).
 
 ## 1. Smallest design
 
@@ -17,7 +17,7 @@ Page text, uploaded bytes, query strings, and model output are untrusted. Memory
 
 - Do not concatenate that input into HTML, a script, a URL, or a shell command. Do not assign it to `innerHTML`, or pass it through `eval` or `Function`.
 - Paths stay inside the store. Reject `..`, absolute paths, and symlink escapes. Attachment writes keep the existing MIME and size checks.
-- Do not copy vault prose into logs, tests, demos, or docs. That rule is the privacy section in [`AGENTS.md`](../AGENTS.md).
+- Do not copy vault prose into logs, tests, demos, or docs. That rule is the privacy section in [`AGENTS.md`](../AGENTS.md). `ENGRAM_DEBUG` may write agent prompt and reply text to `{store}/jobs/debug.log`. Keep that file out of the vault, tests, demos, and docs.
 
 ## 3. One responsibility
 
@@ -26,6 +26,7 @@ A file does one thing a reader can name in a sentence. The neighboring step (the
 - Do not grow a file so that one comment has to say "and".
 - Do not split one responsibility into one file per function.
 - Tests sit next to the module they exercise, or under `server/test/` when that is where this repo already keeps them. Do not invent a second test root.
+- `server/pipeline/` is the vault writer. Prompt files live under `.agents/skills/`.
 
 ## 4. File header
 
@@ -56,4 +57,4 @@ A single change is one of these, not several:
 - A file split (same folder, same names, smaller files).
 - A folder move (same files, new paths, imports updated).
 
-The skill-versus-server ban still applies. A layout change does not move judgment into the server.
+The program writes the vault. A layout change does not move diary judgment into TypeScript.
